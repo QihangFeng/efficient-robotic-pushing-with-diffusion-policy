@@ -3,7 +3,7 @@ name: Deploy PushT demo
 on:
   push:
     branches:
-      - feature/front-end
+      - main
     paths:
       - 'frontend/**'
       - 'results/robotics-recovery-fixed8/summary.json'
