@@ -18,9 +18,9 @@ There are three related works that motivate our approach.
 
 The Diffusion Policy is where our baseline comes from. It learns from expert demonstrations, so the amount and quality of those demonstrations matter. This motivates our self-imitation fine-tuning method, where we use the model’s own successful retries as extra training examples.
 
-Then, the SGAC generates a new plan at each step of the current plan, and then compares the new plan with current plan to decide which action to use. It makes a new prediction even when it keeps the old plan. This motivated our adaptive controller, which decides dynamically whether to continue current plan or make a new one.
+Then, the SGAC generates a new plan at each step of the current plan, and then compares the new plan with current plan to decide which action to use. It makes a new prediction even when the old plan is actually fine. This motivated our adaptive controller, which decides dynamically whether to continue current plan or make a new one.
 
-ReGuide also learns from successful recoveries. But it uses a separate model to guide those recoveries, while we simply use the original policy to retry from saved states and keep the continuations that succeed. The difference is, how we recover the failed trajectories, and the Reguide preprint supports the idea of using successful recoveries as extra training data. 
+ReGuide also learns from successful recoveries. But it uses a separate model to guide those recoveries, while we simply use the original policy to retry from saved states and keep the continuations that succeed. The difference is, how we recover the failed trajectories, and the Reguide preprint supports our idea of using successful recoveries as extra training data. 
 
 ## Slide 4 · What is Diffusion Policy?
 
@@ -40,7 +40,7 @@ This is the workflow of the original baseline. One model call generates one pred
 
 Here’s what I changed. The brown box is our adaptive execution controller. When a plan reaches movement eight, it makes one decision based on the results of camera check and path check. If both checks pass, then it will keep movements nine through twelve from the same prediction. The same PD controller executes them one by one. Otherwise, the it will just replan like the baseline.
 
-Addtionally,  in the originall baseline, the PD controller does not check the camera feedback during executing the prediction of the plan. It just executes the fixed eight movements anyway and then the workflow will ask for a new prediction. While, our adaptive controller will check the camera feedback after each movement to determine whether an early interruption should be triggerd.
+Addtionally,  in the originall baseline, the PD controller does not check the camera feedback during executing the movements of the plan. It just executes the fixed eight movements anyway and then the workflow will ask for a new prediction. While, our adaptive controller will check the camera feedback after each movement to determine whether an early interruption should be triggerd.
 
 ## Slide 8 · Camera and path checks
 
@@ -49,27 +49,25 @@ Addtionally,  in the originall baseline, the PD controller does not check the ca
 So, exactly how do the camera and path checks work?
 
 Well, the camera check asks how the push is going. As shown in the table, it checks six signals and all six must pass. 
-The signal `Q` represents the current T-block location quality, it tells us whether we can locate the block reliably. 
+The signal `Q` represents the current T-block location quality, it tells us whether we can locate the block reliably using the root mean squred error. 
 Based on the signal `Q` result for each movement, the signal `h` counts how many consecutive valid movements we’ve had so far.
-So, Together, Q and h help our adaptive controller decide whether it can trust the current coverage estimate.
+So, Together, `Q` and `h` help us decide whether we can trust the signal `c`, which represents the current coverage. So, after movement eight, if coverage is 75 percent or higher, we will just make a new plan, because, you konw, when the block is near the target area, we typically need more frequent adjustments and timely feedback.
 
-The signal c measures how much of the target area is covered by the T-block. We set the threshold at 75%. When the coverage reach or exceed this threshold, our adaptive controller will just stop following the current plan and then replan, because, you konw, when the block is near the target position, we typically need more frequent adjustments and timely feedback.
-
-As for the remianing three signals, `W`, `D`, and `R`, I designed them to help tell whether coverage is decreasing or just changing a little as the block moves. W counts drops larger than 1.5 percentage points over the last five movements. We want zero. D tells us how far coverage has fallen from its best reading in the last eight. The limit is 1.5 percentage points. R measures the net change over the last three movements. We allow a drop of at most one percentage point.
+As for the remianing three signals, I designed them to help tell whether the coverage is really decreasing or just changing a little as the block moves. W counts drops larger than 1.5 percentage points over the last five movements. We want zero. D tells us how far coverage has fallen from its best reading. R measures the net change over the last three movements.
 
 Additionally, the path check asks whether the next four movements connect smoothly to the last four. So, it will inspect movements five to twelve, each step must be at least two units of step length and each turn angle should be less than 60 degrees.
 
 ## Slide 9 · Recovery fine-tuning
 
-Our second approach is recovery fine-tuning, which updates the policy’s final convolution block, as shown in the orange nodes.
+Our second approach is recovery fine-tuning, which updates the policy’s final convolution block, denoted by the orange block.
 
-So, we start from a saved state in an failed attempt, then let the original baseline try several continuations and keep the ones that complete the push. Those successful retries become our recovery examples. We mix them with the existing expert demonstrations for fine-tuning.
+So, we start from the saved state of a failed attempt, then let the original baseline try several continuations and keep the ones that complete the task eventually. Those successful retries become our recovery examples. We mix them with the existing expert demonstrations for fine-tuning.
 
 We train for 600 updates. Only the final convolution block receives updates. The rest of the model stays frozen.
 
 ## Slide 10 · Ablation experiment
 
-The ablation experiment shows what each component  contributes. All four configurations use the same 40 starting scenes. Each scene is run twice with with a different random seed each time, so there are 80 attempts for each configuration. We consider a push successful when the coverage exceeds 95 percent within 300 movements.
+We ran the ablation experiment to investigate the contribution of each component. All four configurations use the same 40 starting scenes. Each scene is run twice with with a different random seed each time, so there are 80 attempts for each configuration. We consider a push successful when the coverage exceeds 95 percent within 300 movements.
 
 Let's look at the first row and last row.
 So, compared with the original baseline, our combined method raised the success rate from 57.5 to 75 percent, with fewer prediction calls and a shorter runtime. And the average alignment also improved a little.
@@ -78,15 +76,15 @@ Now let's look at the last two rows. Fine-tuning alone reaches 70 percent succes
 
 ## Slide 11 · Standard RL comparison with visual SAC
 
-I also ran a quick comparison with SAC, which is a standard reinforcement learning method. After 100,000 training interactions, it completed zero of the 40 attempts. The PushT-Vision study also reported zero percent success for SAC in its own setup. So my takeaway is that visual PushT was challenging for SAC in both experiments.
+I also ran a quick comparison with SAC, which is a standard reinforcement learning method for this task. After 100,000 training interactions, it completed zero of the 40 attempts. The PushT-Vision study also reported zero percent success for SAC in its own setup. So my opinion is that visual PushT was challenging for SAC in both experiments.
 
 ## Slide 12 · A saved improvement
 
-Here’s an example where our method helped. Starting from the same scene and initial prediction seed, the original baseline ends at 92 percent coverage after 300 movements. Our method reaches 97 percent in 173 movements, with fewer prediction calls.
+Here’s an example where our method helped. Starting from the same scene and initial prediction seed, the original baseline is failed. While our method completes it successfully.
 
 ## Slide 13 · Limitation of negative flips
 
-While, sometimes the opposite happens. In this example, the original baseline performed very good, but our method failed.
+But, sometimes the opposite happens. In this example, the original baseline performed very good, but our method failed.
 So our methods actually lose some original successful trajectories. This is called negtive flips, which are a well-known issue that can occur when we fine-tune a model.
 
 ## Slide 14 · Gained and lost baseline successes
@@ -97,7 +95,7 @@ Let’s look at the net gain column. All three net gains are positive, and the c
 
 ## Slide 15 · Conclusions
 
-In conclusion, our main contribution is combining adaptive execution with recovery fine-tuningour, and this method achieved a higher success rate with fewer prediction calls.While negative flips are still a limitation. That’s all. Thank you!
+In conclusion, our main contribution is combining adaptive execution with recovery fine-tuning, and this method achieved a higher success rate with fewer prediction calls.While negative flips are still a limitation. That’s all. Thank you!
 
 ## Slide 16 · RL performance and planning costs · Q&A backup
 
