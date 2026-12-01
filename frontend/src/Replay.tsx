@@ -76,11 +76,12 @@ function RunPanel({ arena, attempt, movement, method }: RunPanelProps) {
   )
 }
 
-export function Replay({ arena, replay, settings, onSettingsChange }: {
+export function Replay({ arena, replay, settings, onSettingsChange, suspended }: {
   arena: Arena
   replay: ReplayCase
   settings: PlaybackSettings
   onSettingsChange: (settings: PlaybackSettings) => void
+  suspended: boolean
 }) {
   const [{ movement, targetMovement }, setPlayback] = useState<{
     movement: number
@@ -89,7 +90,7 @@ export function Replay({ arena, replay, settings, onSettingsChange }: {
   const { speed, stepSize } = settings
   const lastMovement = Math.max(replay.baseline.frames.length, replay.adaptive.frames.length) - 1
   const finished = movement === lastMovement
-  const running = targetMovement !== null
+  const running = targetMovement !== null && !suspended
 
   useEffect(() => {
     if (!running) return

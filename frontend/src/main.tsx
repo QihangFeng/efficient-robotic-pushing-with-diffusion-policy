@@ -9,59 +9,79 @@ import { featuredCases, loadReplay, replayIndex, replayKey, replayLabel } from '
 import type { ReplayCase, ReplaySummary } from './replay-data'
 import './styles.css'
 
-function RecordedReplay({ selected, settings, onSettingsChange }: {
+type ReplayLoad = {
   selected: ReplaySummary
-  settings: PlaybackSettings
-  onSettingsChange: (settings: PlaybackSettings) => void
-}) {
-  const [replay, setReplay] = useState<ReplayCase | 'failed' | null>(null)
-  const [retry, setRetry] = useState(0)
-  const key = replayKey(selected)
-
-  useEffect(() => {
-    const request = new AbortController()
-    loadReplay(key, request.signal).then(
-      (result) => { if (!request.signal.aborted) setReplay(result) },
-      () => { if (!request.signal.aborted) setReplay('failed') },
-    )
-    return () => request.abort()
-  }, [key, retry])
-
-  if (replay && replay !== 'failed') {
-    return <Replay arena={replayIndex.arena} replay={replay} settings={settings} onSettingsChange={onSettingsChange} />
-  }
-
-  return (
-    <div className="replay-status" role="status">
-      {replay === 'failed' ? (
-        <>
-          <p>Couldn’t load {replayLabel(selected)}.</p>
-          <button type="button" onClick={() => {
-            setReplay(null)
-            setRetry((count) => count + 1)
-          }}>Retry</button>
-        </>
-      ) : <p>Loading {replayLabel(selected)}…</p>}
-    </div>
-  )
+  replay: ReplayCase | null
+  failed: boolean
+  requestId: number
 }
 
 function App() {
-  const [selected, setSelected] = useState(featuredCases[0])
+  const [{ selected, replay, failed, requestId }, setLoad] = useState<ReplayLoad>({
+    selected: featuredCases[0],
+    replay: null,
+    failed: false,
+    requestId: 0,
+  })
   const [settings, setSettings] = useState<PlaybackSettings>({ speed: 1, stepSize: 1 })
+  const key = replayKey(selected)
+  const displayedKey = replay ? replayKey(replay) : null
+  const pending = displayedKey !== key
+
+  useEffect(() => {
+    if (!pending) return
+    const request = new AbortController()
+    loadReplay(key, request.signal).then(
+      (result) => {
+        if (request.signal.aborted) return
+        setLoad((current) => current.requestId === requestId ? { ...current, replay: result } : current)
+      },
+      () => {
+        if (request.signal.aborted) return
+        setLoad((current) => current.requestId === requestId ? { ...current, failed: true } : current)
+      },
+    )
+    return () => request.abort()
+  }, [key, requestId, pending])
+
+  function selectAttempt(attempt: ReplaySummary) {
+    setLoad((current) => {
+      if (attempt === current.selected && !current.failed) return current
+      return { ...current, selected: attempt, failed: false, requestId: current.requestId + 1 }
+    })
+  }
 
   return (
     <main className="page">
       <div className="intro">
         <header className="page-header">
           <h1>PushT experiment replay</h1>
-          <p>Watch two recorded runs push the same T-shaped block toward its target.</p>
+          <p>Compare the original baseline and the fine-tuned adaptive method across 80 matched attempts.</p>
         </header>
 
-        <AttemptPicker selected={selected} onSelect={setSelected} />
+        <AttemptPicker selected={selected} onSelect={selectAttempt} />
       </div>
 
-      <RecordedReplay key={replayKey(selected)} selected={selected} settings={settings} onSettingsChange={setSettings} />
+      <div className="replay-stage">
+        {replay && (
+          <div inert={pending}>
+            <Replay
+              key={displayedKey}
+              arena={replayIndex.arena}
+              replay={replay}
+              settings={settings}
+              onSettingsChange={setSettings}
+              suspended={pending}
+            />
+          </div>
+        )}
+        {pending && (!replay || failed) && (
+          <div className={replay ? 'replay-status replay-status-overlay' : 'replay-status'} role="status">
+            <p>{failed ? `Couldn’t load ${replayLabel(selected)}.` : `Loading ${replayLabel(selected)}…`}</p>
+            {failed && <button type="button" onClick={() => selectAttempt(selected)}>Retry</button>}
+          </div>
+        )}
+      </div>
       <EvaluationResults />
     </main>
   )

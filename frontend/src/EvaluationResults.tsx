@@ -1,4 +1,4 @@
-import { methods } from '../../results/robotics-recovery-fixed8/summary.json'
+import { comparisons, methods } from '../../results/robotics-recovery-fixed8/summary.json'
 
 const configurations = [
   ['fixed8', 'Original', 'Fixed eight'],
@@ -26,11 +26,13 @@ export function EvaluationResults() {
       </header>
 
       <div className="evaluation-table-wrap" role="region" aria-label="Four-configuration comparison" tabIndex={0}>
-        <table className="evaluation-table" aria-describedby="evaluation-metrics">
+        <table className="evaluation-table" aria-describedby="evaluation-outcomes evaluation-metrics">
           <thead>
             <tr>
               <th scope="col">Method</th>
               <th scope="col">Success</th>
+              <th scope="col">Gained</th>
+              <th scope="col">Lost</th>
               <th scope="col" aria-label="Mean final coverage">Coverage</th>
               <th scope="col" aria-label="Mean prediction calls">Calls</th>
               <th scope="col" aria-label="Mean recorded runtime">Time</th>
@@ -39,12 +41,15 @@ export function EvaluationResults() {
           <tbody>
             {configurations.map(([id, policy, execution]) => {
               const result = methods[id]
+              const comparison = comparisons.find(({ method, reference }) => method === id && reference === 'fixed8')
               const successRate = result.successes / result.attempts * 100
 
               return (
                 <tr key={id} className={id === 'recovery12' ? 'combined' : undefined}>
                   <th scope="row">{policy}<span>{execution}</span></th>
                   <td><strong>{successRate.toFixed(1)}%</strong><span>{result.successes}/{result.attempts}</span></td>
+                  <td>{comparison?.gained_successes.length ?? '—'}</td>
+                  <td>{comparison?.lost_successes.length ?? '—'}</td>
                   <td>{average.format(result.mean_final_coverage * 100)}%</td>
                   <td>{average.format(result.mean_model_queries)}</td>
                   <td>{average.format(result.mean_wall_seconds)}&nbsp;s</td>
@@ -54,6 +59,9 @@ export function EvaluationResults() {
           </tbody>
         </table>
       </div>
+      <p className="evaluation-note" id="evaluation-outcomes">
+        For the same scene and draw, <strong>Gained</strong> counts successes where Original fixed eight failed. <strong>Lost</strong> counts failures where it succeeded.
+      </p>
       <p className="evaluation-note" id="evaluation-metrics">
         Success requires more than 95% target coverage. Coverage, prediction calls, and runtime are per-attempt means. Runtime spans multiple collection sessions.
       </p>
