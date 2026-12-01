@@ -1,4 +1,4 @@
-"""Export selected, matched PushT evaluation attempts for browser replay."""
+"""Export the matched PushT evaluation attempts for browser replay."""
 
 from __future__ import annotations
 
@@ -12,8 +12,18 @@ from pathlib import Path
 
 FRONTEND = Path(__file__).resolve().parent
 EVALUATION = FRONTEND.parent / "results" / "robotics-recovery-confirmation" / "evaluation"
-OUTPUT = FRONTEND / "src" / "data" / "replays.json"
-EXAMPLES = ((173, 60000, (False, True)), (177, 70000, (True, False)))
+REPLAY_DIR = FRONTEND / "public" / "replays"
+INDEX_FILE = FRONTEND / "src" / "data" / "replay-index.json"
+SCENES = range(170, 210)
+DRAWS = (60000, 70000)
+EXAMPLES = {(173, 60000): "gained", (177, 70000): "lost"}
+OUTCOMES = {
+    (False, True): "gained",
+    (True, False): "lost",
+    (True, True): "both",
+    (False, False): "neither",
+}
+COVERAGE_TOLERANCE = 1e-12
 
 # PushT uses a square workspace and a fixed T-shaped goal at 45 degrees.
 # These are world coordinates from gym-pusht 0.1.5, before image resizing.
@@ -67,7 +77,9 @@ def read_run(folder: str, method: str, scene: int, draw: int) -> tuple[dict, dic
         or [step["step"] for step in steps] != list(range(1, run["steps"] + 1))
         or len(predictions) != run["model_queries"]
         or trace["initial"] != run["initial"]
-        or not math.isclose(steps[-1]["after"]["coverage"], run["final_coverage"], rel_tol=0, abs_tol=1e-12)
+        or not math.isclose(
+            steps[-1]["after"]["coverage"], run["final_coverage"], rel_tol=0, abs_tol=COVERAGE_TOLERANCE
+        )
         or run["success"] != (steps[-1]["after"]["coverage"] > 0.95)
         or any(event["kind"] not in DECISION_KINDS or not 1 <= event["step"] <= len(steps) for event in events)
     ):
@@ -84,35 +96,62 @@ def read_run(folder: str, method: str, scene: int, draw: int) -> tuple[dict, dic
     return run, replay
 
 
-def export() -> str:
-    cases = []
-    for scene, draw, outcomes in EXAMPLES:
-        baseline_run, baseline = read_run("fixed8", "fixed8", scene, draw)
-        adaptive_run, adaptive = read_run("recovery12", "adaptive12", scene, draw)
-        if (
-            baseline_run["initial"] != adaptive_run["initial"]
-            or baseline_run["prediction_seed"] != adaptive_run["prediction_seed"]
-            or (baseline["success"], adaptive["success"]) != outcomes
-        ):
-            raise ValueError(f"Expected a matched comparison for scene {scene}, draw {draw}")
-        cases.append({"scene": scene, "draw": draw, "baseline": baseline, "adaptive": adaptive})
+def matched_start(baseline: dict, adaptive: dict) -> bool:
+    baseline_state = baseline["initial"].copy()
+    adaptive_state = adaptive["initial"].copy()
+    # The saved evaluation allows roundoff only in simulator coverage.
+    same_coverage = math.isclose(
+        baseline_state.pop("coverage"), adaptive_state.pop("coverage"), rel_tol=0, abs_tol=COVERAGE_TOLERANCE
+    )
+    return same_coverage and baseline_state == adaptive_state and baseline["prediction_seed"] == adaptive["prediction_seed"]
 
-    return json.dumps({"arena": ARENA, "cases": cases}, separators=(",", ":"), allow_nan=False) + "\n"
+
+def encode(data: dict) -> str:
+    return json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n"
+
+
+def export() -> dict[Path, str]:
+    assets = {}
+    summaries = []
+    for scene in SCENES:
+        for draw in DRAWS:
+            baseline_run, baseline = read_run("fixed8", "fixed8", scene, draw)
+            adaptive_run, adaptive = read_run("recovery12", "adaptive12", scene, draw)
+            if not matched_start(baseline_run, adaptive_run):
+                raise ValueError(f"Expected a matched start for scene {scene}, draw {draw}")
+
+            outcome = OUTCOMES[(baseline["success"], adaptive["success"])]
+            featured = (scene, draw) in EXAMPLES
+            if featured and outcome != EXAMPLES[scene, draw]:
+                raise ValueError(f"Featured outcome differs for scene {scene}, draw {draw}")
+
+            summaries.append({"scene": scene, "draw": draw, "outcome": outcome, "featured": featured})
+            assets[REPLAY_DIR / f"scene-{scene}-draw-{draw}.json"] = encode({
+                "scene": scene,
+                "draw": draw,
+                "baseline": baseline,
+                "adaptive": adaptive,
+            })
+
+    assets[INDEX_FILE] = encode({"arena": ARENA, "cases": summaries})
+    return assets
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Verify the checked-in export against the saved attempts.")
+    parser.add_argument("--check", action="store_true", help="Verify the generated files against the saved attempts.")
     args = parser.parse_args()
-    data = export()
-    if args.check:
-        if not OUTPUT.is_file() or OUTPUT.read_text(encoding="utf-8") != data:
-            parser.exit(1, "Replay data differs. Run frontend/export_replays.py to regenerate it.\n")
-        print("Replay data matches all four saved attempts.")
-    else:
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_text(data, encoding="utf-8", newline="\n")
-        print(f"Wrote {OUTPUT.relative_to(FRONTEND.parent)}")
+    assets = export()
+    for path, data in assets.items():
+        if path.is_file() and path.read_text(encoding="utf-8") == data:
+            continue
+        if args.check:
+            parser.exit(1, f"Replay data differs at {path}. Run npm run replays to regenerate it.\n")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data, encoding="utf-8", newline="\n")
+
+    action = "Verified" if args.check else "Prepared"
+    print(f"{action} {len(assets) - 1} matched replay pairs.")
 
 
 if __name__ == "__main__":

@@ -28,9 +28,9 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 
-button:focus-visible, input:focus-visible, a:focus-visible, .evaluation-table-wrap:focus-visible {
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, .evaluation-table-wrap:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
@@ -67,6 +67,7 @@ h1 {
 
 .case-picker {
   display: flex;
+  flex-wrap: wrap;
   gap: .55rem;
 }
 
@@ -86,6 +87,104 @@ h1 {
 .case-picker button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-tint); }
 .case-picker strong { font-size: .95rem; font-weight: 650; }
 .case-picker span { color: var(--text-muted); font-size: .875rem; }
+
+.case-picker .browse-toggle {
+  place-content: center;
+  text-align: center;
+  color: var(--accent-hover);
+  border-color: #a9c3e0;
+}
+
+.case-picker .browse-toggle[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.attempt-browser {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(9rem, .8fr) minmax(10rem, 1fr) auto;
+  align-items: end;
+  gap: .85rem 1rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+
+.attempt-browser[hidden] { display: none; }
+
+.attempt-select {
+  position: relative;
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.attempt-select::after {
+  content: '';
+  position: absolute;
+  right: .9rem;
+  bottom: 1rem;
+  width: .4rem;
+  height: .4rem;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.attempt-select select {
+  appearance: none;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .4rem 1.9rem .4rem .65rem;
+  border: 1px solid #b9cce0;
+  border-radius: .35rem;
+  background: var(--inset);
+  color: var(--text);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.attempt-navigation {
+  display: grid;
+  justify-items: end;
+  gap: .3rem;
+}
+
+.attempt-position { color: var(--text-muted); font-size: .875rem; }
+.attempt-buttons { display: flex; gap: .4rem; }
+
+.attempt-buttons button, .replay-status button {
+  min-height: 2.5rem;
+  padding: .4rem .75rem;
+  border: 1px solid #b9cce0;
+  border-radius: .35rem;
+  background: var(--surface);
+  color: var(--accent-hover);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attempt-buttons button:hover:enabled, .replay-status button:hover { background: var(--accent-tint); }
+.attempt-buttons button:disabled { color: var(--text-muted); opacity: .65; cursor: default; }
+
+.replay-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface);
+  color: var(--text-muted);
+}
 
 .transport {
   display: flex;
@@ -387,6 +486,8 @@ h1 {
 
 @media (max-width: 42rem) {
   .page { width: calc(100% - 1.5rem); }
+  .attempt-browser { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .attempt-navigation { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
   .run-panel { padding-inline: .7rem; }
   .run-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .run-movement { display: none; }
@@ -400,7 +501,9 @@ h1 {
   .runs { gap: .55rem; }
   .run-panel { padding: .7rem .55rem; gap: .65rem; }
   .run-header h2 { gap: .35rem; font-size: .95rem; }
-  .case-picker button { flex: 1; padding-inline: .6rem; }
+  .case-picker button { flex: 1 1 40%; padding-inline: .6rem; }
+  .case-picker .browse-toggle { flex-basis: 100%; min-height: 2.5rem; }
+  .attempt-browser { grid-template-columns: minmax(0, 1fr); padding: .75rem; }
   .timeline { padding: .8rem .65rem; }
   .evaluation-table { font-size: .875rem; }
   .evaluation-table th, .evaluation-table td { padding-inline: .35rem; }

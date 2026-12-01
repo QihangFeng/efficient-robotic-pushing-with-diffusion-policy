@@ -1,14 +1,46 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { AttemptPicker } from './AttemptPicker'
 import { EvaluationResults } from './EvaluationResults'
 import { Replay } from './Replay'
-import { replayData } from './replay-data'
+import { featuredCases, loadReplay, replayIndex, replayKey, replayLabel } from './replay-data'
+import type { ReplayCase, ReplaySummary } from './replay-data'
 import './styles.css'
 
+function RecordedReplay({ selected }: { selected: ReplaySummary }) {
+  const [replay, setReplay] = useState<ReplayCase | 'failed' | null>(null)
+  const [retry, setRetry] = useState(0)
+  const key = replayKey(selected)
+
+  useEffect(() => {
+    const request = new AbortController()
+    loadReplay(key, request.signal).then(
+      (result) => { if (!request.signal.aborted) setReplay(result) },
+      () => { if (!request.signal.aborted) setReplay('failed') },
+    )
+    return () => request.abort()
+  }, [key, retry])
+
+  if (replay && replay !== 'failed') return <Replay arena={replayIndex.arena} replay={replay} />
+
+  return (
+    <div className="replay-status" role="status">
+      {replay === 'failed' ? (
+        <>
+          <p>Couldn’t load {replayLabel(selected)}.</p>
+          <button type="button" onClick={() => {
+            setReplay(null)
+            setRetry((count) => count + 1)
+          }}>Retry</button>
+        </>
+      ) : <p>Loading {replayLabel(selected)}…</p>}
+    </div>
+  )
+}
+
 function App() {
-  const [selectedCase, setSelectedCase] = useState(0)
-  const replay = replayData.cases[selectedCase]
+  const [selected, setSelected] = useState(featuredCases[0])
 
   return (
     <main className="page">
@@ -18,22 +50,10 @@ function App() {
           <p>Watch two recorded runs push the same T-shaped block toward its target.</p>
         </header>
 
-        <div className="case-picker" role="group" aria-label="Recorded example">
-          {replayData.cases.map((item, index) => (
-            <button
-              key={item.scene}
-              type="button"
-              aria-pressed={selectedCase === index}
-              onClick={() => setSelectedCase(index)}
-            >
-              <strong>{item.adaptive.success ? 'Gained success' : 'Lost baseline success'}</strong>
-              <span>Scene {item.scene} · Draw {item.draw}</span>
-            </button>
-          ))}
-        </div>
+        <AttemptPicker selected={selected} onSelect={setSelected} />
       </div>
 
-      <Replay key={replay.scene} arena={replayData.arena} replay={replay} />
+      <RecordedReplay key={replayKey(selected)} selected={selected} />
       <EvaluationResults />
     </main>
   )

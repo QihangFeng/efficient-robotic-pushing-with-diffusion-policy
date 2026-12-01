@@ -1,6 +1,6 @@
 # PushT experiment replay
 
-The demo uses four recorded attempts from the [recovery confirmation evaluation](../results/robotics-recovery-confirmation/evaluation/). Each pair shares a starting scene and prediction draw.
+The demo covers 80 matched pairs from the [recovery confirmation evaluation](../results/robotics-recovery-confirmation/evaluation/), with 40 starting scenes and two prediction draws per scene. Each pair compares original fixed-eight execution with fine-tuned adaptive execution. The two featured replays are shown below.
 
 | Scene | Draw offset | Original fixed-eight | Fine-tuned adaptive |
 | --- | ---: | --- | --- |
@@ -9,7 +9,7 @@ The demo uses four recorded attempts from the [recovery confirmation evaluation]
 
 ## Run locally
 
-Use Node.js 22.12 or later and run these commands from the repository root.
+Use Node.js 22.12 or later and Python 3.11 or later. The exporter uses `.venv-robotics` when available and falls back to system Python. Run these commands from the repository root.
 
 ```powershell
 Set-Location frontend
@@ -17,17 +17,19 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Use the example buttons to choose a recorded pair, and the Play button or movement slider to inspect both runs together. Playback advances at 30 recorded movements per second. The shorter run holds its final frame.
+Open the local URL printed by Vite. Pick a featured replay or open **Browse all** to filter by outcome and select a scene and draw. Use Play or the movement slider to inspect both runs together. Playback advances at 30 recorded movements per second. The shorter run holds its final frame.
 
 Run `npm run build` to type-check and produce a static build under `dist/`. Run `npm run preview` to serve that build locally.
 
 ## Replay data
 
-From the repository root, regenerate or verify the checked-in browser data with Python 3.11. The exporter uses the standard library and reads the saved traces and attempt records.
+The dev and build commands validate the saved traces and generate replay data. The page bundles a small index and fetches only the selected pair. Draws 1 and 2 correspond to offsets 60000 and 70000.
+
+To regenerate or verify the generated files, run these commands from the repository root.
 
 ```powershell
-py -3.11 frontend/export_replays.py
-py -3.11 frontend/export_replays.py --check
+npm --prefix frontend run replays
+npm --prefix frontend run replays -- --check
 ```
 
 Frame zero is the starting scene. Each following frame records the state after one movement. Prediction markers identify the first movement using a new plan. Controller decisions are recorded after the movement that triggered them. Coverage is the simulator's recorded overlap with the target. Positions use PushT workspace units and angles are expressed in degrees.

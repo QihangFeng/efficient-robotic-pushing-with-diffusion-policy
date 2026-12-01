@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "replays": "node scripts/export-replays.mjs",
+    "predev": "npm run replays",
     "dev": "vite",
+    "prebuild": "npm run replays",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

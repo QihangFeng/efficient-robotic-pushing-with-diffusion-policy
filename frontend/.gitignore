@@ -1,1 +1,3 @@
 node_modules/
+/public/replays/
+/src/data/replay-index.json
