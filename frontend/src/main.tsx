@@ -4,11 +4,16 @@ import { createRoot } from 'react-dom/client'
 import { AttemptPicker } from './AttemptPicker'
 import { EvaluationResults } from './EvaluationResults'
 import { Replay } from './Replay'
+import type { PlaybackSettings } from './Replay'
 import { featuredCases, loadReplay, replayIndex, replayKey, replayLabel } from './replay-data'
 import type { ReplayCase, ReplaySummary } from './replay-data'
 import './styles.css'
 
-function RecordedReplay({ selected }: { selected: ReplaySummary }) {
+function RecordedReplay({ selected, settings, onSettingsChange }: {
+  selected: ReplaySummary
+  settings: PlaybackSettings
+  onSettingsChange: (settings: PlaybackSettings) => void
+}) {
   const [replay, setReplay] = useState<ReplayCase | 'failed' | null>(null)
   const [retry, setRetry] = useState(0)
   const key = replayKey(selected)
@@ -22,7 +27,9 @@ function RecordedReplay({ selected }: { selected: ReplaySummary }) {
     return () => request.abort()
   }, [key, retry])
 
-  if (replay && replay !== 'failed') return <Replay arena={replayIndex.arena} replay={replay} />
+  if (replay && replay !== 'failed') {
+    return <Replay arena={replayIndex.arena} replay={replay} settings={settings} onSettingsChange={onSettingsChange} />
+  }
 
   return (
     <div className="replay-status" role="status">
@@ -41,6 +48,7 @@ function RecordedReplay({ selected }: { selected: ReplaySummary }) {
 
 function App() {
   const [selected, setSelected] = useState(featuredCases[0])
+  const [settings, setSettings] = useState<PlaybackSettings>({ speed: 1, stepSize: 1 })
 
   return (
     <main className="page">
@@ -53,7 +61,7 @@ function App() {
         <AttemptPicker selected={selected} onSelect={setSelected} />
       </div>
 
-      <RecordedReplay key={replayKey(selected)} selected={selected} />
+      <RecordedReplay key={replayKey(selected)} selected={selected} settings={settings} onSettingsChange={setSettings} />
       <EvaluationResults />
     </main>
   )

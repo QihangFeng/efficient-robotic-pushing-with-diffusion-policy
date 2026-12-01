@@ -4,6 +4,14 @@ import type { Arena, Attempt, Decision, Frame, ReplayCase } from './replay-data'
 import { CoverageTimeline } from './CoverageTimeline'
 
 const MOVEMENTS_PER_SECOND = 30
+const SPEEDS = [0.25, 0.5, 1, 2]
+const STEP_SIZES = [1, 5, 10]
+
+export type PlaybackSettings = {
+  speed: number
+  stepSize: number
+}
+
 const decisionLabels: Record<Decision['kind'], string> = {
   extend: 'Plan extended',
   trim: 'Queued movements discarded',
@@ -68,50 +76,95 @@ function RunPanel({ arena, attempt, movement, method }: RunPanelProps) {
   )
 }
 
-export function Replay({ arena, replay }: { arena: Arena; replay: ReplayCase }) {
-  const [movement, setMovement] = useState(0)
-  const [playing, setPlaying] = useState(false)
+export function Replay({ arena, replay, settings, onSettingsChange }: {
+  arena: Arena
+  replay: ReplayCase
+  settings: PlaybackSettings
+  onSettingsChange: (settings: PlaybackSettings) => void
+}) {
+  const [{ movement, targetMovement }, setPlayback] = useState<{
+    movement: number
+    targetMovement: number | null
+  }>({ movement: 0, targetMovement: null })
+  const { speed, stepSize } = settings
   const lastMovement = Math.max(replay.baseline.frames.length, replay.adaptive.frames.length) - 1
   const finished = movement === lastMovement
-  const running = playing && !finished
+  const running = targetMovement !== null
 
   useEffect(() => {
     if (!running) return
     const timer = window.setInterval(() => {
-      setMovement((current) => Math.min(current + 1, lastMovement))
-    }, 1000 / MOVEMENTS_PER_SECOND)
+      setPlayback((current) => {
+        const target = current.targetMovement
+        if (target === null) return current
+        const next = current.movement + Math.sign(target - current.movement)
+        return { movement: next, targetMovement: next === target ? null : target }
+      })
+    }, 1000 / (MOVEMENTS_PER_SECOND * speed))
     return () => window.clearInterval(timer)
-  }, [running, lastMovement])
+  }, [running, speed])
 
   function togglePlayback() {
-    if (finished) setMovement(0)
-    setPlaying(!running)
+    setPlayback((current) => {
+      if (current.targetMovement !== null) return { ...current, targetMovement: null }
+      return {
+        movement: current.movement === lastMovement ? 0 : current.movement,
+        targetMovement: lastMovement,
+      }
+    })
+  }
+
+  function stepBy(offset: number) {
+    setPlayback((current) => {
+      const target = Math.max(0, Math.min(lastMovement, current.movement + offset))
+      if (Math.abs(offset) === 1 || target === current.movement) {
+        return { movement: target, targetMovement: null }
+      }
+      return { movement: current.movement, targetMovement: target }
+    })
   }
 
   return (
     <>
       <div className="transport">
-        <button type="button" className="play-button" onClick={togglePlayback}>
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            {running ? <path d="M5.5 4h3v12h-3zm6 0h3v12h-3z" /> : <path d="M6 3.5 16 10 6 16.5z" />}
-          </svg>
-          {running ? 'Pause' : finished ? 'Replay' : 'Play'}
-        </button>
-        <label className="scrubber">
-          <span>Movement</span>
-          <span className="movement-count"><strong>{movement}</strong> / {lastMovement}</span>
-          <input
-            type="range"
-            min="0"
-            max={lastMovement}
-            value={movement}
-            aria-label="Movement"
-            onChange={(event) => {
-              setPlaying(false)
-              setMovement(event.currentTarget.valueAsNumber)
-            }}
-          />
-        </label>
+        <div className="transport-main">
+          <button type="button" className="play-button" onClick={togglePlayback}>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              {running ? <path d="M5.5 4h3v12h-3zm6 0h3v12h-3z" /> : <path d="M6 3.5 16 10 6 16.5z" />}
+            </svg>
+            {running ? 'Pause' : finished ? 'Replay' : 'Play'}
+          </button>
+          <label className="scrubber">
+            <span>Movement</span>
+            <span className="movement-count"><strong>{movement}</strong> / {lastMovement}</span>
+            <input
+              type="range"
+              min="0"
+              max={lastMovement}
+              value={movement}
+              aria-label="Movement"
+              onChange={(event) => setPlayback({ movement: event.currentTarget.valueAsNumber, targetMovement: null })}
+            />
+          </label>
+        </div>
+        <div className="transport-tools">
+          <label className="playback-setting">
+            <span>Speed</span>
+            <select value={speed} onChange={(event) => onSettingsChange({ ...settings, speed: Number(event.currentTarget.value) })}>
+              {SPEEDS.map((value) => <option key={value} value={value}>{value}×</option>)}
+            </select>
+          </label>
+          <label className="playback-setting">
+            <span>Step size</span>
+            <select value={stepSize} onChange={(event) => onSettingsChange({ ...settings, stepSize: Number(event.currentTarget.value) })}>
+              {STEP_SIZES.map((value) => <option key={value} value={value}>{value} {value === 1 ? 'movement' : 'movements'}</option>)}
+            </select>
+          </label>
+          <div className="step-buttons">
+            <button type="button" disabled={movement === 0} onClick={() => stepBy(-stepSize)}>Step back</button>
+            <button type="button" disabled={finished} onClick={() => stepBy(stepSize)}>Step forward</button>
+          </div>
+        </div>
       </div>
 
       <div className="runs">

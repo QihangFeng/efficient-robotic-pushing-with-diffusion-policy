@@ -6,7 +6,7 @@ import type { ReplayOutcome, ReplaySummary } from './replay-data'
 const outcomeLabels = {
   all: 'All outcomes',
   gained: 'Gained success',
-  lost: 'Lost baseline success',
+  lost: 'Lost success',
   both: 'Both succeeded',
   neither: 'Neither succeeded',
 } satisfies Record<ReplayOutcome | 'all', string>

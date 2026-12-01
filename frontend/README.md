@@ -17,7 +17,9 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Pick a featured replay or open **Browse all** to filter by outcome and select a scene and draw. Use Play or the movement slider to inspect both runs together. Playback advances at 30 recorded movements per second. The shorter run holds its final frame.
+Open the local URL printed by Vite. Pick a featured replay or open **Browse all** to filter by outcome and select a scene and draw. Use Play or the movement slider to inspect both runs together. The shorter run holds its final frame.
+
+Use **Speed** to play at 0.25×, 0.5×, 1×, or 2×, where 1× advances 30 recorded movements per second. **Step back** and **Step forward** move both runs together. A **Step size** of 1 moves instantly. Steps of 5 or 10 play through the recorded movements at the selected speed, then pause. The settings carry over when you choose another replay.
 
 Run `npm run build` to type-check and produce a static build under `dist/`. Run `npm run preview` to serve that build locally.
 
