@@ -1,0 +1,420 @@
+\documentclass{article}
+
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\graphicspath{{../assets/}}
+
+\makeatletter
+\renewcommand{\@noticestring}{ECE 730 Final Project Report, University of Alberta.}
+\makeatother
+
+\title{Efficient Robotic Pushing with Diffusion Policy}
+\author{Qihang Feng \\
+  Department of Electrical and Computer Engineering \\
+  University of Alberta}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Diffusion Policy generates several robot commands in one call,
+but executing too many commands from a single prediction can delay adaptation to contact and motion
+errors.
+We study two changes to a public pretrained policy on simulated PushT.
+First, an adaptive execution controller uses camera feedback and the geometry of predicted targets
+to decide when to reuse commands and when to replan.
+A separate camera rule can interrupt a deteriorating push while commands are still pending.
+Second, we fine-tune the policy's final convolution block on expert demonstrations and successful
+retries from saved failure states.
+In a four-configuration ablation with 80 matched attempts per configuration, the combined method
+increased success from 57.5\% to 75.0\% compared with the original fixed-eight policy.
+With the fine-tuned weights held fixed, adaptive execution reduced model calls by 18.6\% and
+produced four additional successes, with uncertainty about the success gain.
+The combination recovered 23 baseline failures and lost nine baseline successes.
+Code and experimental results are available in the GitHub repository:
+\url{https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy}.
+\end{abstract}
+
+\section{Introduction}
+Contact-rich manipulation couples perception, planning, and physical execution.
+In PushT, a circular pusher must slide and rotate a T-shaped block into a target outline.
+A small change in the point of contact can change the block's motion, and commands that looked
+suitable before contact can become less useful as the push unfolds.
+The control loop must decide how much of a predicted trajectory to execute before incorporating
+fresh feedback.
+Longer chunks can preserve coordinated motion and amortize each expensive prediction.
+Shorter chunks let the system respond sooner when the block moves unexpectedly.
+
+This project asks whether we can complete more PushT attempts while calling the policy less often.
+The baseline reuses the public PushT simulator, position controller, and pretrained Diffusion Policy
+\citep{chi2023,lerobot,gympusht,pushtcheckpoint}.
+We add a rule-based execution controller that decides how long to use a plan and an independent
+fine-tuning recipe that aims to improve the plans themselves.
+A matched four-configuration evaluation measures their individual and combined effects.
+Paired examples and success transitions show where the aggregate improvement hides regressions.
+
+\paragraph{Related work.}
+Diffusion Policy learns a distribution over action sequences and executes a prefix before replanning
+\citep{chi2023,ho2020}.
+Adaptive Chunking in SGAC compares remaining commands with newly generated commands during execution
+\citep{so2025}.
+Our controller uses the current plan and observed block coverage to make its decision before
+requesting another prediction.
+ReGuide uses a learned dynamics model to guide rollouts and uses successful guided behavior to
+update a diffusion policy \citep{lin2026}.
+Our training data come from successful continuations sampled with the original policy at saved
+states.
+This targets states encountered by the learned policy, a motivation shared with DAgger, which
+obtains expert labels for such states \citep{ross2011}.
+
+\section{PushT system and baseline}
+The simulator state contains the pusher and block poses and velocities.
+At movement $t$, the policy observes two consecutive RGB images and their corresponding pusher
+positions, denoted by $o_t$.
+It outputs absolute planar targets $a_i=(x_i,y_i)$.
+For a target $a_i$, the simulator's proportional--derivative controller updates the pusher velocity
+$v$ at every physics substep of duration $\Delta t$ using
+\begin{equation}
+   v \gets v + \Delta t \bigl(100(a_i-p)-20v\bigr),
+\end{equation}
+where $p$ is the pusher position.
+The contact dynamics determine the resulting block motion.
+Each environment step consumes one target and returns a new observation.
+In the simulation, physics advances during environment steps and waits during policy inference.
+
+Let $G$ be the target footprint and $B_t$ the block footprint measured by the simulator.
+Task progress is scored as $y_t=\operatorname{area}(B_t\cap G)/\operatorname{area}(G)$.
+An attempt succeeds when $y_t>0.95$ within 300 movements.
+The policy receives RGB and pusher position.
+The adaptive controller estimates coverage from RGB, as described below.
+The evaluation uses simulator geometry for scoring.
+
+The checkpoint draws an action sequence conditioned on $o_t$ by starting from Gaussian noise and
+applying 100 denoising iterations.
+Each query samples a 16-slot sequence.
+The action slot aligned with the earlier observation is skipped, leaving 15 usable targets starting
+at the current movement.
+The fixed-eight baseline sends targets 1--8 to the position controller one at a time, discards the
+remaining targets, and queries the policy again with the latest observations.
+We count an entire sequence generation as one \emph{model call}.
+
+\section{Adaptive execution}
+Figure~\ref{fig:workflow} shows how the adaptive controller fits into the policy and simulator loop.
+A new query supplies targets 1--12 for possible execution.
+The controller can cut that sequence short during execution based on camera feedback.
+If the plan reaches movement 8, it decides whether to keep targets 9--12 or request a fresh plan.
+Targets 13--15 are unused.
+The low-level position controller applies targets in the same way for all configurations.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{methodology-workflow.png}
+  \caption{PushT workflow.
+  The adaptive controller uses camera feedback and cached targets to decide whether to extend
+  execution after movement 8.
+  The highlighted output block is the part of the diffusion model updated during fine-tuning.}
+  \label{fig:workflow}
+\end{figure}
+
+\paragraph{Camera estimate.}
+We segment the gray block in the $96\times96$ RGB image, extract its outline, and remove contour
+points near the blue pusher.
+We fit the position and orientation of a known T-shaped template to the remaining points by
+minimizing signed-distance residuals.
+A fit is valid ($Q=1$) if segmentation yields at least 120 block pixels, at least 20 contour points
+remain, and the root-mean-square residual is at most 0.75 pixel.
+This residual measures how closely the fitted outline matches the observed contour.
+The estimated coverage $c_t$ is the fraction of the target footprint overlapped by the fitted
+template.
+
+The controller keeps a rolling history of consecutive valid estimates across plan boundaries.
+An invalid estimate clears that history.
+Let $\Delta c_t=c_t-c_{t-1}$ be one valid change, $P$ the peak among the latest eight valid coverage
+estimates, $D=P-c_t$ the drop from that peak, and $R$ the sum of the latest three changes.
+The count $W$ tracks changes below $-0.015$ among the latest five.
+Each statistic uses the available history up to its window length.
+Table~\ref{tab:extension} gives the six conditions for extending at movement 8.
+The coverage cap keeps replanning more frequently near the goal, where the remaining alignment error
+can be small.
+The three change-based conditions check for recent deterioration at different time scales.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Camera conditions for reusing targets 9--12 at movement 8.
+  All six must pass.
+  Coverage and changes are expressed as fractions of the target area.}
+  \label{tab:extension}
+  \begin{tabular}{@{}cll@{}}
+    \toprule
+    Signal & Meaning & Pass condition \\
+    \midrule
+    $Q$ & Current contour fit & Valid \\
+    $h$ & Consecutive valid coverage changes & $h\geq 8$ \\
+    $c_t$ & Current camera-estimated coverage & $c_t<0.75$ \\
+    $W$ & Drops greater than 1.5 percentage points in five changes & $W=0$ \\
+    $D$ & Drop from the peak of eight estimates & $D\leq 0.015$ \\
+    $R$ & Net change over three movements & $R\geq-0.01$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Path check at movement 8.}
+The camera check assesses the push so far.
+The path check examines the connection from the previously executed targets to the cached
+continuation.
+All 12 candidate targets must be finite.
+For targets 5--12, define $v_i=a_{i+1}-a_i$ for $i=5,\ldots,11$.
+The check requires $\lVert v_i\rVert_2\geq2$ workspace units for every step and $v_i^\top
+v_{i+1}/(\lVert v_i\rVert_2\lVert v_{i+1}\rVert_2)\geq0.5$ for every adjacent pair, equivalent to a
+turn of at most $60^\circ$.
+This includes the join from target 8 to target 9.
+If both checks pass, the controller keeps targets 9--12 and sends them one at a time.
+If either check fails, it clears the queue and requests a new sequence.
+
+\paragraph{Early interruption during execution.}
+After each nonterminal movement the controller checks for a sustained decline in camera-estimated
+coverage.
+A check qualifies when
+\begin{equation}
+    Q=1,\qquad P\geq0.80,\qquad W\geq2,\qquad D\geq0.03,\qquad R<-0.005 .
+    \label{eq:interrupt}
+\end{equation}
+In plain terms, the push must recently have reached 80\% coverage, fallen at least three percentage
+points from its peak, shown at least two large drops, and lost more than half a percentage point
+over the last three movements.
+The rule requires two consecutive qualifying checks.
+It can interrupt a plan after at least four of its targets have executed and with at least two
+targets pending.
+To limit repeated replanning, the controller allows two interruptions per attempt, separates them by
+at least 12 movements, and re-arms after a valid observation clears the decline condition.
+On a trigger it discards pending targets and replans from fresh feedback.
+This check takes priority when the plan reaches age 8, and can also interrupt the extension while
+enough targets remain.
+Its inputs are camera measurements and execution counters.
+
+\begin{table}[htbp]
+  \centering
+  \caption{A recorded early interruption on scene 170.
+  Both camera fits were valid and the recent coverage peak was 81.19\%.
+  Columns $D$ and $R$ are in percentage points.
+  The second qualifying check triggers replanning after the fourth target of this plan.}
+  \label{tab:interrupt-example}
+  \small
+  \begin{tabular}{@{}rrrcrrrl@{}}
+    \toprule
+    Movement & Plan age & Pending & $c_t$ & $W$ & $D$ & $R$ & Outcome \\
+    \midrule
+    91 & 3 & 9 & 76.65\% & 2 & 4.54 & $-4.04$ & First qualifying check \\
+    92 & 4 & 8 & 73.09\% & 3 & 8.10 & $-8.10$ & Discard pending targets \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+In Table~\ref{tab:interrupt-example}, the drop condition first holds after movement 91.
+After movement 92, it holds again and the plan meets the minimum age of four targets.
+The controller discards the remaining eight targets before the plan reaches its scheduled extension
+decision.
+
+\section{Recovery fine-tuning}
+We construct recovery data by restoring saved states from previously failed development pushes and
+retaining successful continuations generated by the original policy.
+Figure~\ref{fig:recovery} shows the idea.
+A continuation supplies the executed position commands paired with the observations available at
+those commands.
+We extract overlapping windows with the checkpoint's native observation and action horizons,
+retaining full action windows from the continuation.
+Earlier observations from the failed attempt can supply context.
+Among 31 successful retries in eight development scenes, 29 provided at least one full window.
+We split by scene, yielding 18 continuations with 1,737 training windows and 11 continuations with
+1,023 validation windows.
+We also use 64 episodes from the public expert dataset for training and 16 for validation
+\citep{pushtdata}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{recovery-fine-tuning-workflow.png}
+  \caption{Recovery fine-tuning combines expert demonstrations and successful retries from saved
+  failure states.
+  The vision encoder and earlier diffusion layers stay frozen during training.
+  The final convolution block receives the updates.}
+  \label{fig:recovery}
+\end{figure}
+
+Each optimizer update uses two expert windows and two recovery windows.
+The expert windows keep demonstrations represented during adaptation to recovery states.
+For normalized action sequence $A$ and observation history $o$, training uses the original diffusion
+noise-prediction objective \citep{ho2020,chi2023}.
+A random diffusion step $k$ and Gaussian noise $\epsilon$ give the noisy action sequence
+$A_k=\sqrt{\bar\alpha_k}A+\sqrt{1-\bar\alpha_k}\epsilon$.
+The loss averages the squared error between $\epsilon$ and the predicted noise
+$\epsilon_\theta(A_k,k,o)$, giving equal weight to the expert and recovery samples.
+Windows are sampled anew at each update.
+We run 600 AdamW updates with learning rate $10^{-5}$ and no weight decay, updating 1,313,282 of
+262,709,044 parameters (0.50\%).
+The normalization and all earlier weights are frozen.
+We use the predetermined step-600 checkpoint for evaluation.
+
+\section{Experimental design}
+We cross two weight sets (original and fine-tuned) with two execution rules (fixed eight and
+adaptive 8/12).
+All four configurations start from each of the same 40 held-out scenes (seeds 170--209) and use two
+initial diffusion random seeds per scene.
+Each attempt uses the scene seed plus an offset of 60,000 or 70,000 to initialize its policy random
+stream.
+Different execution decisions can change when a policy is queried and the observations it conditions
+on.
+The paired setup gives 80 attempts per configuration and 320 in total.
+The training and validation scenes used to produce the fine-tuned checkpoint are separate from these
+evaluation scenes.
+Three configurations were collected in the confirmation experiment.
+The ablation added the fine-tuned fixed-eight configuration on the same pairs.
+
+The primary outcome is success.
+We also report mean final coverage (alignment), model calls, and elapsed time per attempt across
+successes and failures.
+Timing covers policy inference, execution, and monitoring on the same GTX 1650 laptop.
+Runs span multiple collection sessions.
+For paired intervals, we average the two draws within each scene, then resample the 40 scene
+clusters with replacement 10,000 times.
+This preserves the pairing and accounts for the two draws sharing a starting scene.
+
+\section{Results and discussion}
+\begin{table}[htbp]
+  \centering
+  \caption{Four-configuration ablation.
+  Each row uses the same 80 scene--seed pairs.
+  Alignment, calls, and time are means over all attempts.}
+  \label{tab:results}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Configuration & Success & Alignment & Calls & Time (s) \\
+    \midrule
+    Original, fixed eight & 46/80 (57.5\%) & 90.96\% & 29.03 & 143.26 \\
+    Original, adaptive 8/12 & 48/80 (60.0\%) & 91.59\% & 25.34 & 135.95 \\
+    Fine-tuned, fixed eight & 56/80 (70.0\%) & 92.01\% & 27.66 & 136.07 \\
+    Fine-tuned, adaptive 8/12 & \textbf{60/80 (75.0\%)} & 91.88\% & \textbf{22.51} & \textbf{120.92}
+    \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Success and model calls.}
+The combined method achieved the highest observed success, an improvement of 17.5 percentage points
+over the original fixed-eight baseline (paired 95\% interval $[+3.75,+31.25]$).
+It used 22.4\% fewer model calls per attempt.
+Fine-tuning with fixed-eight execution improved observed success by 12.5 points (interval
+$[0,+25.00]$).
+The fine-tuned fixed-eight configuration also attained the highest mean final alignment.
+This is possible because alignment averages the final coverage of every attempt, whereas success
+depends on crossing one threshold.
+
+Holding the fine-tuned weights fixed isolates the effect of changing the execution rule.
+Adaptive execution reduced model calls by 5.15 per attempt, or 18.6\% (interval for the difference
+$[-7.84,-2.44]$ calls).
+The observed success change was $+5$ points with an interval of $[-8.75,+18.75]$.
+Fewer model calls are the clearest incremental benefit of the controller.
+Mean inference time per call was about 4.88 seconds for both configurations, so the cost difference
+is consistent with querying the model less often.
+Attempt duration also depends on when a push succeeds, and the elapsed times compare the recorded
+collection sessions.
+
+\paragraph{What the controller did.}
+Across 80 fine-tuned adaptive attempts, the controller extended execution 639 times and interrupted
+45 times.
+Of those interruptions, 40 occurred at plan ages 4--7 and five at age 8.
+This confirms that the decline check actually rejected pending targets before or at the scheduled
+extension decision.
+The experiment evaluates extension and interruption together.
+Isolating each effect would require runs with the corresponding rule disabled while holding the
+model and evaluation pairs fixed.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Paired success changes relative to the original fixed-eight policy.
+  A gain turns a baseline failure into a success and a loss turns a baseline success into a
+  failure.}
+  \label{tab:flips}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Configuration & Gained & Lost & Net gain \\
+    \midrule
+    Original, adaptive 8/12 & 19 & 17 & $+2$ \\
+    Fine-tuned, fixed eight & 18 & 8 & $+10$ \\
+    Fine-tuned, adaptive 8/12 & 23 & 9 & $+14$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Paired outcomes.}
+Table~\ref{tab:flips} shows that the combination gained 23 successes and lost nine.
+We refer to losses as negative flips, following the model-update literature \citep{yan2021}.
+For example, on scene 201 with policy seed 60201, the baseline timed out at 92.21\% after 300
+movements and 38 calls.
+The combination reached 97.14\% in 173 movements and 20 calls.
+On scene 179 with policy seed 60179, the baseline reached 97.53\% in 177 movements, while the
+combination timed out at 81.78\%.
+These cases illustrate why both gains and losses matter.
+Changing when a policy is queried can change the rest of the trajectory, and the aggregate
+comparison cannot identify a single cause for individual losses.
+
+\paragraph{Exploratory reinforcement learning comparison.}
+We also trained a visual Soft Actor-Critic policy \citep{haarnoja2018} with one training seed for
+100,000 online movements.
+The frozen deterministic actor completed 0 of 40 pushes, with 6.37\% mean final alignment, on the
+same starting scenes, input types, movement commands, and stopping rule.
+The pretrained diffusion baseline completed 46 of 80 attempts with 90.96\% mean final alignment.
+The policies had different training data and budgets, so this comparison describes that SAC
+checkpoint and provides context for the local ablation.
+
+\section{Limitations and future work}
+The evaluation uses one task, one fine-tuning seed, and 40 simulated scenes.
+The camera estimates rely on a known shape, calibrated workspace, and clean rendering.
+Their reliability under lighting variability, occlusion, or camera calibration error remains to be
+measured.
+The controller uses hand-chosen thresholds, and the test does not measure wall-clock control
+deadlines on a physical robot.
+A hardware evaluation could assess camera fit reliability and replanning delay under real contact
+dynamics.
+
+The experiments assess the full expert-plus-recovery recipe and the full adaptive execution rule.
+Future work should separately test expert-only and recovery-only fine-tuning, and extension with and
+without early interruption, on new scenes and additional training seeds.
+Reducing negative flips deserves a separate objective.
+A preservation method should be evaluated by its retained baseline successes as well as its net
+success improvement.
+
+\section{Conclusion}
+Combining adaptive execution with recovery fine-tuning raised observed PushT success from 57.5\% to
+75.0\% and reduced model calls.
+With the fine-tuned model held fixed, adaptive execution reduced calls by 18.6\%.
+The nine lost baseline successes show that the combined improvement still leaves room to preserve
+reliable existing behavior.
+
+\paragraph{Contribution and reproducibility.}
+Qihang Feng developed the camera- and path-based execution controller, assembled the recovery data,
+implemented the limited fine-tuning procedure, and conducted the evaluation.
+The \href{https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy}{project
+repository} documents setup, checkpoint and data revisions, execution scripts, and saved results.
+The four-configuration protocol and output summaries are documented in the
+\href{https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/main/reports/2026-11-03-robotics-four-configuration-ablation.md}{ablation
+report}.
+The implementation uses Python 3.11 and the pinned dependencies in
+\texttt{requirements-robotics.txt}.
+The verification and summary stages of \texttt{experiments/robotics\_recovery\_fixed8.py} can verify
+the saved experiment and regenerate the aggregate results.
+
+\clearpage
+\begingroup
+\raggedright
+\bibliographystyle{plainnat}
+\bibliography{references}
+\endgroup
+
+\end{document}
