@@ -9,6 +9,7 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{microtype}
 \graphicspath{{../assets/}}
+\renewcommand{\acksection}{\section*{Acknowledgments}}
 
 \makeatletter
 \renewcommand{\@noticestring}{ECE 730 Final Project Report, University of Alberta.}
@@ -23,20 +24,21 @@
 \maketitle
 
 \begin{abstract}
-Diffusion Policy generates several robot commands in one call,
-but executing too many commands from a single prediction can delay adaptation to contact and motion
-errors.
-We study two changes to a public pretrained policy on simulated PushT.
-First, an adaptive execution controller uses camera feedback and the geometry of predicted targets
-to decide when to reuse commands and when to replan.
-A separate camera rule can interrupt a deteriorating push while commands are still pending.
-Second, we fine-tune the policy's final convolution block on expert demonstrations and successful
-retries from saved failure states.
-In a four-configuration ablation with 80 matched attempts per configuration, the combined method
-increased success from 57.5\% to 75.0\% compared with the original fixed-eight policy.
-With the fine-tuned weights held fixed, adaptive execution reduced model calls by 18.6\% and
-produced four additional successes, with uncertainty about the success gain.
-The combination recovered 23 baseline failures and lost nine baseline successes.
+In our vision-based PushT study, we use receding-horizon execution with Diffusion Policy, following
+only the first part of each predicted movement sequence before replanning.
+Executing more movements per prediction reduces the frequency of model calls but can delay the
+robot's response to new feedback.
+To manage this trade-off, our adaptive controller uses camera feedback and path geometry to decide
+whether to execute more movements from the current plan.
+A separate camera-based rule can trigger early replanning after a confirmed drop in target coverage.
+Additionally, we fine-tune the public pretrained policy's final convolution block to improve its
+movement predictions, using expert demonstrations and successful retries from saved failure states.
+The ablation study evaluated four configurations with 80 matched attempts each. The combined method
+achieved 75.0\% success, up from 57.5\% for the original fixed-eight policy.
+Compared with fine-tuning alone, adding the adaptive execution controller reduced model calls by
+18.6\% and raised the observed success rate from 70.0\% to 75.0\%.
+Overall, the combined method gained 23 successes and lost 9 relative to the baseline.
+These 9 negative flips remain a limitation.
 Code and experimental results are available in the GitHub repository:
 \url{https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy}.
 \end{abstract}
@@ -409,6 +411,12 @@ The implementation uses Python 3.11 and the pinned dependencies in
 \texttt{requirements-robotics.txt}.
 The verification and summary stages of \texttt{experiments/robotics\_recovery\_fixed8.py} can verify
 the saved experiment and regenerate the aggregate results.
+
+\begin{ack}
+I thank the open-source community and the authors of the prior work on which this project builds.
+I am grateful to Professor Yize Chen for his instruction and guidance, and to the course teaching
+assistant for their constructive feedback and support.
+\end{ack}
 
 \clearpage
 \begingroup
