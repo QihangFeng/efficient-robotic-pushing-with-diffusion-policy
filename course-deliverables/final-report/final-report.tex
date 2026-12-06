@@ -33,7 +33,7 @@ whether to execute more movements from the current plan.
 A separate camera-based rule can trigger early replanning after a confirmed drop in goal coverage.
 Additionally, we fine-tune the public pretrained model's final convolution block to improve its
 movement predictions, using expert demonstrations and successful retries from saved failure states.
-The ablation study evaluated four configurations with 80 matched attempts each. The combined method
+The ablation study evaluated four configurations with 80 matched runs each. The combined method
 achieved 75.0\% success, up from 57.5\% for the original fixed-eight baseline.
 Compared with fine-tuning alone, adding the adaptive execution controller reduced model calls by
 18.6\% and raised the observed success rate from 70.0\% to 75.0\%.
@@ -52,7 +52,7 @@ observations.
 Executing more movements from a single plan can keep the motion coordinated and reduce model calls,
 but it can also delay the response when the block moves unexpectedly.
 
-This project asks whether we can complete more PushT attempts while calling the model less often.
+This project asks whether we can succeed in more PushT runs while calling the model less often.
 The baseline reuses the public PushT simulator, position controller, and pretrained Diffusion Policy
 \citep{chi2023,lerobot,gympusht,pushtcheckpoint}.
 We add a rule-based execution controller that decides how long to use a plan and an independent
@@ -94,7 +94,8 @@ Let $G$ be the T-shaped goal region and $B_t$ be the region occupied by the bloc
 measured by the simulator.
 The environment computes goal coverage as
 $y_t=\operatorname{area}(B_t\cap G)/\operatorname{area}(G)$.
-It uses $y_t$ to score each attempt, and an attempt succeeds when $y_t>0.95$ within 300 movements.
+It uses $y_t$ to score each PushT run, from the initial scene until success or the 300-movement
+limit. A run succeeds when $y_t>0.95$.
 However, our adaptive controller uses a camera-based estimate of goal coverage, $c_t$, which we describe
 in Section~\ref{sec:adaptive-execution}.
 
@@ -128,35 +129,46 @@ We count an entire sequence generation as one \emph{model call}.
 
 \section{Adaptive execution}
 \label{sec:adaptive-execution}
-Figure~\ref{fig:workflow}(b) shows how the adaptive controller fits into the loop between the model
-and the simulator.
-The controller can use pusher targets 1--12 from each prediction.
-The controller can cut that sequence short during execution based on camera feedback.
-If the plan reaches movement 8, it decides whether to keep targets 9--12 or request a fresh plan.
-Targets 13--15 are unused.
-The low-level position controller applies targets in the same way for all configurations.
+Figure~\ref{fig:workflow}(b) shows how the adaptive controller changes when the model is called.
+The controller can use the first 12 of the 15 usable pusher targets in each prediction.
+The PD position controller still receives one pusher target position per movement.
+After each movement in an ongoing plan, there is an early-interruption check that determines whether
+to interrupt the plan and replan.
+If it completes the first eight movements without interrupting, it uses the camera and path checks
+to decide whether to reuse next four targets 9--12.
 
 \paragraph{Camera estimate.}
-We segment the gray block in the $96\times96$ RGB image, extract its outline, and remove contour
-points near the blue pusher.
-We fit the position and orientation of a known T-shaped template to the remaining points by
-minimizing signed-distance residuals.
+We use contour-based pose estimation to find the block's position and orientation in the
+$96\times96$ RGB image.
+Firstly, we segment the block by color and extract its outer contour using OpenCV's implementation of the
+border-following algorithm of Suzuki and Abe~\citep{suzuki1985}.
+After removing contour points near the pusher, we fit a known T-shaped template to those retained
+contour points by minimizing squared signed-distance residuals.
 A fit is valid ($Q=1$) if segmentation yields at least 120 block pixels, at least 20 contour points
-remain, and the root-mean-square residual is at most 0.75 pixel.
-This residual measures how closely the fitted outline matches the observed contour.
+remain after filtering, and the root-mean-square residual is at most 0.75 pixels.
+This residual measures how closely the fitted outline matches the retained contour points.
 The estimated goal coverage $c_t$ is the fraction of the goal region covered by the fitted
 template.
 
-The controller keeps a rolling history of consecutive valid estimates across plan boundaries.
-An invalid estimate clears that history.
-Let $\Delta c_t=c_t-c_{t-1}$ be one valid change, $P$ the peak among the latest eight valid coverage
-estimates, $D=P-c_t$ the drop from that peak, and $R$ the sum of the latest three changes.
-The count $W$ tracks changes below $-0.015$ among the latest five.
+\paragraph{Camera check after movement 8.}
+Table~\ref{tab:extension} lists the six camera conditions that must all pass to reuse pusher
+targets 9--12.
+$Q$ indicates whether the current contour fit is valid, and $h$ counts consecutive movements
+between valid coverage estimates.
+The controller keeps this history when it replans and clears it if an estimate is invalid.
+Together, $Q$ and $h$ tell the controller whether the current camera estimate of goal coverage,
+$c_t$, is valid and whether enough history is available to assess recent changes.
+After movement 8, if $c_t$ is 75\% or higher, the controller replans so it can use fresh camera
+feedback sooner.
+This is consistent with prior work that uses shorter execution horizons for fine adjustments
+during final placement~\citep{wen2026}.
+
+The remaining three signals describe recent changes in coverage.
+$W$ counts drops greater than 1.5 percentage points among the latest five changes.
+Let $P$ be the highest coverage among the latest eight valid estimates.
+$D=P-c_t$ measures how far current coverage has fallen from that peak, and $R$ measures the net
+change over the latest three movements.
 Each statistic uses the available history up to its window length.
-Table~\ref{tab:extension} gives the six conditions for extending at movement 8.
-The coverage cap keeps replanning more frequently near the goal, where the remaining alignment error
-can be small.
-The three change-based conditions check for recent deterioration at different time scales.
 
 \begin{table}[htbp]
   \centering
@@ -169,7 +181,7 @@ The three change-based conditions check for recent deterioration at different ti
     Signal & Meaning & Pass condition \\
     \midrule
     $Q$ & Current contour fit & Valid \\
-    $h$ & Consecutive valid coverage changes & $h\geq 8$ \\
+    $h$ & Consecutive movements between valid estimates & $h\geq 8$ \\
     $c_t$ & Current camera-estimated coverage & $c_t<0.75$ \\
     $W$ & Drops greater than 1.5 percentage points in five changes & $W=0$ \\
     $D$ & Drop from the peak of eight estimates & $D\leq 0.015$ \\
@@ -178,62 +190,58 @@ The three change-based conditions check for recent deterioration at different ti
   \end{tabular}
 \end{table}
 
-\paragraph{Path check at movement 8.}
-The camera check assesses the push so far.
-The path check examines the connection from the previously executed targets to the cached
-continuation.
-All 12 candidate targets must be finite.
-For targets 5--12, define $v_i=a_{i+1}-a_i$ for $i=5,\ldots,11$.
-The check requires $\lVert v_i\rVert_2\geq2$ workspace units for every segment and $v_i^\top
-v_{i+1}/(\lVert v_i\rVert_2\lVert v_{i+1}\rVert_2)\geq0.5$ for every adjacent pair, equivalent to a
-turn of at most $60^\circ$.
-This includes the join from target 8 to target 9.
-If both checks pass, the controller keeps targets 9--12 and sends them one at a time.
-If either check fails, it clears the queue and requests a new sequence.
+\paragraph{Path check after movement 8.}
+The path check tests whether the next four movements can connect smoothly to the last four movements.
+For movements 5 through 12, it checks the distance between consecutive target positions and the
+angle between adjacent segments.
+Let $d_i=a_{i+1}-a_i$ be the displacement vector from target $i$ to
+target $i+1$.
+The distance between consecutive target positions must be at least 2 workspace units, so
+\begin{equation}
+  \lVert d_i\rVert_2 \geq 2, \qquad i=5,\ldots,11.
+\end{equation}
+The turn angle between adjacent segments must be at most $60^\circ$.
+Equivalently, the cosine of the angle must satisfy
+\begin{equation}
+  \frac{d_i^\top d_{i+1}}{\lVert d_i\rVert_2\,\lVert d_{i+1}\rVert_2}
+  \geq 0.5, \qquad i=5,\ldots,10.
+\end{equation}
+In summary, if both the camera and path checks pass after movement 8, the controller keeps pusher
+targets 9 through 12 and sends them to the position controller, one per movement. If either check
+fails, it discards the remaining pusher targets and replans.
 
 \paragraph{Early interruption during execution.}
-After each nonterminal movement the controller checks for a sustained decline in camera-estimated
-coverage.
-A check qualifies when
+This rule monitors camera-estimated goal coverage for a sustained drop.
+A drop is confirmed when two consecutive checks both satisfy
 \begin{equation}
-    Q=1,\qquad P\geq0.80,\qquad W\geq2,\qquad D\geq0.03,\qquad R<-0.005 .
+    Q=1,\qquad P\geq0.80,\qquad D\geq0.03,\qquad W\geq2,\qquad R<-0.005 .
     \label{eq:interrupt}
 \end{equation}
-In plain terms, the push must recently have reached 80\% coverage, fallen at least three percentage
-points from its peak, shown at least two large drops, and lost more than half a percentage point
-over the last three movements.
-The rule requires two consecutive qualifying checks.
-The controller can interrupt a plan once it has executed at least four movements from that plan
-and at least two targets remain.
-To limit repeated replanning, the controller allows two interruptions per attempt, separates them by
-at least 12 movements, and re-arms after a valid observation clears the decline condition.
-On a trigger it discards pending targets and replans from fresh feedback.
-This check takes priority when the plan reaches age 8, and can also interrupt the extension while
-enough targets remain.
-Its inputs are camera measurements and execution counters.
+These conditions require a valid camera fit and a drop of at least 3 percentage points from a
+recent peak of 80\% or higher.
+They also require at least two large drops in the last five changes and a net drop greater
+than 0.5 percentage points over the last three movements.
+Requiring consecutive checks screens out isolated warnings~\citep{nogueira2026}.
+With two checks, a persistent warning can be confirmed on the next movement.
 
-\begin{table}[htbp]
-  \centering
-  \caption{A recorded early interruption on scene 170.
-  Both camera fits were valid and the recent coverage peak was 81.19\%.
-  Columns $D$ and $R$ are in percentage points.
-  The second qualifying check triggers replanning after the fourth movement of this plan.}
-  \label{tab:interrupt-example}
-  \small
-  \begin{tabular}{@{}rrrcrrrl@{}}
-    \toprule
-    Movement & Plan age & Pending & $c_t$ & $W$ & $D$ & $R$ & Outcome \\
-    \midrule
-    91 & 3 & 9 & 76.65\% & 2 & 4.54 & $-4.04$ & First qualifying check \\
-    92 & 4 & 8 & 73.09\% & 3 & 8.10 & $-8.10$ & Discard pending targets \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+The early-interruption rule applies throughout plan execution, including any extension. After movement 8,
+the controller checks for early interruption before deciding whether to extend the plan.
+Once a drop is confirmed, the controller can interrupt only if at least four movements of the
+current plan are complete and at least two pusher targets remain.
+Executing several movements from one prediction helps maintain motion continuity~\citep{chi2023}.
+The four-movement minimum gives the current plan time to take effect.
+Requiring at least two remaining pusher targets ensures that early replanning can replace more
+than one planned movement.
+If the controller interrupts, it discards the remaining targets and replans within the same run
+using the latest observations.
 
-In Table~\ref{tab:interrupt-example}, the drop condition first holds after movement 91.
-After movement 92, it holds again and the controller has executed four movements from the plan.
-The controller discards the remaining eight targets before the plan reaches its scheduled extension
-decision.
+The controller allows at most two interruptions per run.
+After the first, a second interruption remains blocked until a valid camera estimate clears
+at least one drop condition.
+Two consecutive checks must then confirm a new drop, and at least 12 movements must have
+passed since the first.
+The minimum interval limits repeated replanning after camera-triggered interruptions, similar to how
+event-triggered control uses minimum intervals to space feedback-driven updates~\citep{scheres2024}.
 
 \section{Recovery fine-tuning}
 We construct recovery data by restoring saved states from previously failed development pushes and
@@ -242,7 +250,7 @@ Figure~\ref{fig:recovery} shows the idea.
 A continuation supplies the executed pusher targets paired with their corresponding observations.
 We extract overlapping windows with the checkpoint's native observation and action horizons,
 retaining full action windows from the continuation.
-Earlier observations from the failed attempt can supply context.
+Earlier observations from the failed run can supply context.
 Among 31 successful retries in eight development scenes, 29 provided at least one full window.
 We split by scene, yielding 18 continuations with 1,737 training windows and 11 continuations with
 1,023 validation windows.
@@ -279,29 +287,29 @@ adaptive 8/12).
 All four configurations start from each of the same 40 held-out scenes (seeds 170--209) and use two
 prediction seeds per scene.
 Each prediction seed is the scene seed plus an offset of 60,000 or 70,000 and initializes the model's
-random stream for that attempt.
+random stream for that run.
 Different execution decisions can change when the model is called and which observations it receives.
-The paired setup gives 80 attempts per configuration and 320 in total.
+The paired setup gives 80 runs per configuration and 320 in total.
 The training and validation scenes used to produce the fine-tuned checkpoint are separate from these
 evaluation scenes.
 Three configurations were collected in the confirmation experiment.
 The ablation added the fine-tuned fixed-eight configuration on the same pairs.
 
 The primary outcome is success.
-We also report mean final coverage, model calls, and elapsed time per attempt across
+We also report mean final coverage, model calls, and elapsed time per run across
 successes and failures.
 Timing covers model inference, execution, and monitoring on the same GTX 1650 laptop.
 Runs span multiple collection sessions.
 For paired intervals, we average the paired differences across the two prediction seeds within
 each scene, then resample the 40 scenes with replacement 10,000 times.
-This preserves the pairing and accounts for the two attempts sharing a starting scene.
+This preserves the pairing and accounts for the two runs sharing a starting scene.
 
 \section{Results and discussion}
 \begin{table}[htbp]
   \centering
   \caption{Four-configuration ablation.
   Each row uses the same 80 scene--seed pairs.
-  Final coverage, model calls, and time are means over all attempts.}
+  Final coverage, model calls, and time are means over all runs.}
   \label{tab:results}
   \small
   \begin{tabular}{@{}lrrrr@{}}
@@ -320,25 +328,25 @@ This preserves the pairing and accounts for the two attempts sharing a starting 
 \paragraph{Success and model calls.}
 The combined method achieved the highest observed success, an improvement of 17.5 percentage points
 over the original fixed-eight baseline (paired 95\% interval $[+3.75,+31.25]$).
-It used 22.4\% fewer model calls per attempt.
+It used 22.4\% fewer model calls per run.
 Fine-tuning with fixed-eight execution improved observed success by 12.5 points (interval
 $[0,+25.00]$).
 The fine-tuned fixed-eight configuration also attained the highest mean final coverage.
-The mean includes the final score of every attempt.
+The mean includes the final score of every run.
 The success rate counts how often coverage crosses the threshold.
 
 Holding the fine-tuned weights fixed isolates the effect of changing the execution rule.
-Adaptive execution reduced model calls by 5.15 per attempt, or 18.6\% (interval for the difference
+Adaptive execution reduced model calls by 5.15 per run, or 18.6\% (interval for the difference
 $[-7.84,-2.44]$ calls).
 The observed success change was $+5$ points with an interval of $[-8.75,+18.75]$.
 Fewer model calls are the clearest incremental benefit of the controller.
 Mean inference time per call was about 4.88 seconds for both configurations, so the cost difference
 is consistent with querying the model less often.
-Attempt duration also depends on when a push succeeds, and the elapsed times compare the recorded
+Run duration also depends on when a push succeeds, and the elapsed times compare the recorded
 collection sessions.
 
 \paragraph{What the controller did.}
-Across 80 fine-tuned adaptive attempts, the controller extended execution 639 times and interrupted
+Across 80 fine-tuned adaptive runs, the controller extended execution 639 times and interrupted
 45 times.
 Of those interruptions, 40 occurred at plan ages 4--7 and five at age 8.
 This confirms that the decline check actually rejected pending targets before or at the scheduled
@@ -381,7 +389,7 @@ We also trained a visual Soft Actor-Critic policy \citep{haarnoja2018} with one 
 100,000 online movements.
 The frozen deterministic actor completed 0 of 40 pushes, with 6.37\% mean final coverage, on the
 same starting scenes, observation inputs, stopping rule, and action space of pusher target positions.
-The pretrained diffusion baseline completed 46 of 80 attempts with 90.96\% mean final coverage.
+The pretrained diffusion baseline succeeded in 46 of 80 runs with 90.96\% mean final coverage.
 The policies had different training data and budgets, so this comparison describes that SAC
 checkpoint and provides context for the local ablation.
 
@@ -428,7 +436,6 @@ I am grateful to Professor Yize Chen for his instruction and guidance, and to th
 assistant for their constructive feedback and support.
 \end{ack}
 
-\clearpage
 \begingroup
 \raggedright
 \bibliographystyle{plainnat}
