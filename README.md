@@ -24,11 +24,11 @@ py -3.11 -m venv .venv-robotics
 ```powershell
 $env:HF_HUB_DISABLE_XET = "1"
 $env:HF_HOME = Join-Path (Get-Location) "data\raw\huggingface"
-.\.venv-robotics\Scripts\python.exe experiments\robotics_feasibility.py `
-  --download --seeds 0 --output results\robotics-feasibility-repeat\summary.json
+.\.venv-robotics\Scripts\python.exe experiments\feasibility.py `
+  --download --seeds 0 --output results\feasibility-repeat\summary.json
 ```
 
-The first run downloads the public checkpoint (about 1 GB). The script writes `results/robotics-feasibility-repeat/summary.json` with the outcome, movement count, model calls, and runtime. Choose a new output path to keep previous results.
+The first run downloads the public checkpoint (about 1 GB). The script writes `results/feasibility-repeat/summary.json` with the outcome, movement count, model calls, and runtime. Choose a new output path to keep previous results.
 
 ## Results
 
@@ -61,9 +61,11 @@ We restart from saved states in failed pushes and keep retries that reach the go
 
 ## Reproduce the experiments
 
-1. Prepare the training data and recreate the fine-tuned checkpoint. [Training instructions](reports/2026-10-16-robotics-recovery-pilot.md#reproduction)
-2. Run the original model with both execution rules and the fine-tuned model with adaptive execution. [Confirmation experiment](reports/2026-10-17-robotics-recovery-confirmation.md#reproduction)
-3. Evaluate the fine-tuned model with fixed-eight execution and regenerate the four-configuration comparison. [Ablation instructions](reports/2026-11-03-robotics-four-configuration-ablation.md#reproduction-and-limits)
+The published runs use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5). Run the commands in the guides from that checkout.
+
+1. Prepare the training data and recreate the fine-tuned checkpoint. [Training instructions](reports/recovery-pilot.md#reproduction)
+2. Run the original model with both execution rules and the fine-tuned model with adaptive execution. [Confirmation experiment](reports/recovery-confirmation.md#reproduction)
+3. Evaluate the fine-tuned model with fixed-eight execution and regenerate the four-configuration comparison. [Ablation instructions](reports/four-configuration-ablation.md#reproduction-and-limits)
 
 The prepared training data and fine-tuned weights are generated locally. The repository includes the [experiment scripts](experiments/), [tests](tests/), and [saved results and protocols](results/README.md).
 

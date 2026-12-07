@@ -6,7 +6,7 @@ on:
       - main
     paths:
       - 'frontend/**'
-      - 'results/robotics-recovery-fixed8/summary.json'
+      - 'results/recovery-fixed8/summary.json'
       - '.github/workflows/deploy-demo.yml'
 
 permissions:

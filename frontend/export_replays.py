@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 FRONTEND = Path(__file__).resolve().parent
-EVALUATION = FRONTEND.parent / "results" / "robotics-recovery-confirmation" / "evaluation"
+EVALUATION = FRONTEND.parent / "results" / "recovery-confirmation" / "evaluation"
 REPLAY_DIR = FRONTEND / "public" / "replays"
 INDEX_FILE = FRONTEND / "src" / "data" / "replay-index.json"
 SCENES = range(170, 210)

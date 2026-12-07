@@ -1,4 +1,4 @@
-import { comparisons, methods } from '../../results/robotics-recovery-fixed8/summary.json'
+import { comparisons, methods } from '../../results/recovery-fixed8/summary.json'
 
 const configurations = [
   ['fixed8', 'Original', 'Fixed eight'],
@@ -12,7 +12,7 @@ const average = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 })
 
-const report = 'https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/main/reports/2026-11-03-robotics-four-configuration-ablation.md'
+const report = 'https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/main/reports/four-configuration-ablation.md'
 
 export function EvaluationResults() {
   return (
