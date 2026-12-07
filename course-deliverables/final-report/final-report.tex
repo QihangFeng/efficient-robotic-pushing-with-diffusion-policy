@@ -61,9 +61,16 @@ A matched four-configuration ablation evaluation measures their individual and c
 We also analyze paired outcomes to quantify the successes the combined method gained and lost
 relative to the baseline, with an example of each.
 
+\paragraph{Diffusion Policy.}
+During training, Diffusion Policy learns to predict noise added to movement sequences from expert
+demonstrations~\citep{chi2023}. At inference, it starts from random noise and uses the latest
+observations to gradually refine it into a sequence of pusher targets. This is useful in PushT
+because the pusher may be able to approach the block from either side. Diffusion Policy can learn
+both approaches and sample a coordinated sequence for one of them.
+
 \paragraph{Related work.}
-Diffusion Policy learns movement sequences from expert demonstrations~\citep{chi2023}, which may
-underrepresent states the robot reaches after execution errors~\citep{ross2011}.
+Expert demonstrations may underrepresent states the robot reaches after execution
+errors~\citep{ross2011}.
 This motivates using successful retries as additional fine-tuning examples.
 Self-Guidance and Adaptive Chunking (SGAC) compares the next planned movement with a newly
 predicted one before each movement~\citep{so2025}.
@@ -116,9 +123,9 @@ After movement 8, it discards the remaining target positions and calls the model
 with the latest observations.
 We count an entire sequence generation as one \emph{model call}.
 
-\begin{figure}[htbp]
+\begin{figure}[!hb]
   \centering
-  \includegraphics[width=\linewidth]{pusht-execution-workflows.png}
+  \includegraphics[width=0.75\linewidth]{pusht-execution-workflows.png}
   \caption{Fixed and adaptive execution in PushT.
   (a) The baseline replans after movement 8.
   (b) The adaptive controller reuses movements 9--12 if the camera and path checks pass after
@@ -145,8 +152,8 @@ border-following algorithm of Suzuki and Abe~\citep{suzuki1985}.
 After removing contour points near the pusher, we fit a known T-shaped template to those retained
 contour points by minimizing squared signed-distance residuals.
 A fit is valid ($Q=1$) if segmentation yields at least 120 block pixels, at least 20 contour points
-remain after filtering, and the root-mean-square residual is at most 0.75 pixels.
-This residual measures how closely the fitted outline matches the retained contour points.
+remain after filtering, and the square root of the average squared residual is at most 0.75 pixels.
+This value measures how closely the fitted outline matches the retained contour points.
 The estimated goal coverage $c_t$ is the fraction of the goal region covered by the fitted
 template.
 
@@ -259,9 +266,9 @@ The second is successful retries from saved states in failed baseline runs.
 To collect these retries, we restore selected intermediate states from those runs, try several
 continuations with the original pretrained model, and keep the ones that complete the task.
 
-\begin{figure}[htbp]
+\begin{figure}[!hb]
   \centering
-  \includegraphics[width=\linewidth]{recovery-fine-tuning-workflow.png}
+  \includegraphics[width=0.87\linewidth]{recovery-fine-tuning-workflow.png}
   \caption{Recovery fine-tuning combines expert demonstrations with successful retries from states
   saved during failed runs. Only the final convolution block is updated.}
   \label{fig:recovery}
@@ -316,34 +323,38 @@ These updates change only the final convolution block, which accounts for 1,313,
 statistics stay fixed. We use the resulting checkpoint for evaluation.
 
 \section{Experimental design}
-We cross two weight sets (original and fine-tuned) with two execution rules (fixed eight and
-adaptive 8/12).
-All four configurations start from each of the same 40 held-out scenes (seeds 170--209) and use two
-prediction seeds per scene.
-Each prediction seed is the scene seed plus an offset of 60,000 or 70,000 and initializes the model's
-random stream for that run.
-Different execution decisions can change when the model is called and which observations it receives.
-The paired setup gives 80 runs per configuration and 320 in total.
-The training and validation scenes used to produce the fine-tuned checkpoint are separate from these
-evaluation scenes.
-Three configurations were collected in the confirmation experiment.
-The ablation added the fine-tuned fixed-eight configuration on the same pairs.
+The ablation evaluates recovery fine-tuning and adaptive execution in four configurations.
+Each model, original or fine-tuned, runs with both execution rules, fixed eight and adaptive 8/12.
+All four configurations use the same 40 held-out starting scenes (seeds 170--209), with two
+prediction seeds per scene. This gives 80 runs per configuration and 320 in total.
+The evaluation scenes are separate from the training and validation scenes used for fine-tuning.
 
-The primary outcome is success.
-We also report mean final coverage, model calls, and elapsed time per run across
-successes and failures.
-Timing covers model inference, execution, and monitoring on the same GTX 1650 laptop.
-Runs span multiple collection sessions.
-For paired intervals, we average the paired differences across the two prediction seeds within
-each scene, then resample the 40 scenes with replacement 10,000 times.
-This preserves the pairing and accounts for the two runs sharing a starting scene.
+The scene seed sets the starting state. Adding either 60,000 or 70,000 to the scene seed gives
+the prediction seed, which initializes the model's random stream for that run.
+Matching both seeds aligns the starting conditions and initial prediction randomness.
+Later predictions can receive different observations as the configurations replan at different
+points in the push.
 
+The four evaluation metrics are success rate, average final coverage, average model calls per
+run, and average runtime per run. The primary metric, success rate, is the fraction of runs that exceed
+95\% goal coverage within 300 movements. Final coverage measures how much of the goal region
+the block covers at the end of a run. The three averages use all runs, including failures.
+Runtime includes model inference, execution, and monitoring on the same GTX 1650 laptop,
+with measurements collected across multiple sessions.
+
+We use a paired bootstrap to estimate uncertainty in each comparison. For runs matched by
+starting scene and prediction seed, we compute the metric difference and average the two
+differences within each scene. Each bootstrap sample averages the differences for 40 scenes
+drawn with replacement, so a scene can appear more than once. The interval spans the middle
+95\% of the 10,000 bootstrap averages.
+
+\newpage
 \section{Results and discussion}
-\begin{table}[htbp]
+\begin{table}[!hb]
   \centering
   \caption{Four-configuration ablation.
   Each row uses the same 80 scene--seed pairs.
-  Final coverage, model calls, and time are means over all runs.}
+  Final coverage, model calls, and runtime are averaged over all runs.}
   \label{tab:results}
   \small
   \begin{tabular}{@{}lrrrr@{}}
@@ -360,34 +371,32 @@ This preserves the pairing and accounts for the two runs sharing a starting scen
 \end{table}
 
 \paragraph{Success and model calls.}
-The combined method achieved the highest observed success, an improvement of 17.5 percentage points
-over the original fixed-eight baseline (paired 95\% interval $[+3.75,+31.25]$).
-It used 22.4\% fewer model calls per run.
-Fine-tuning with fixed-eight execution improved observed success by 12.5 points (interval
-$[0,+25.00]$).
-The fine-tuned fixed-eight configuration also attained the highest mean final coverage.
-The mean includes the final score of every run.
-The success rate counts how often coverage crosses the threshold.
+Table~\ref{tab:results} shows that combining adaptive execution and recovery fine-tuning raised
+observed success from 57.5\% to 75.0\% and reduced model calls by 22.4\% relative to the original
+fixed-eight baseline. The success gain was 17.5 percentage points, with a paired 95\% bootstrap
+interval of $[+2.50,+31.25]$ percentage points. This interval covers the middle 95\% of the
+gains estimated by resampling starting scenes and keeping runs with the same scene and prediction
+seed paired. The interval lies above zero, supporting a success gain on PushT.
 
-Holding the fine-tuned weights fixed isolates the effect of changing the execution rule.
-Adaptive execution reduced model calls by 5.15 per run, or 18.6\% (interval for the difference
-$[-7.84,-2.44]$ calls).
-The observed success change was $+5$ points with an interval of $[-8.75,+18.75]$.
-Fewer model calls are the clearest incremental benefit of the controller.
-Mean inference time per call was about 4.88 seconds for both configurations, so the cost difference
-is consistent with querying the model less often.
-Run duration also depends on when a push succeeds, and the elapsed times compare the recorded
-collection sessions.
+Recovery fine-tuning produced the larger observed gains in success. With fixed-eight
+execution, success rose from 57.5\% to 70.0\% (95\% interval $[0,+25.00]$
+percentage points). With adaptive execution, it rose from 60.0\% to 75.0\% (interval
+$[+2.50,+27.50]$ points). The fine-tuned model with fixed-eight execution had the highest
+average final coverage (92.01\%).
 
-\paragraph{What the controller did.}
-Across 80 fine-tuned adaptive runs, the controller extended execution 639 times and interrupted
-45 times.
-Of those interruptions, 40 occurred at plan ages 4--7 and five at age 8.
-This confirms that the decline check actually rejected pending targets before or at the scheduled
-extension decision.
-The experiment evaluates extension and interruption together.
-Isolating each effect would require runs with the corresponding rule disabled while holding the
-model and evaluation pairs fixed.
+Adaptive execution reduced model calls under both sets of weights. Calls per run fell from
+29.03 to 25.34 with the original model and from 27.66 to 22.51 with the fine-tuned model.
+For the fine-tuned model, this was a reduction of 5.15 calls per run (18.6\%), with a 95\%
+interval of $[2.44,7.84]$ calls. However, the 5-point success gain had a 95\% interval of
+$[-8.75,+18.75]$ percentage points, which includes zero. Therefore, fewer calls were the
+clearest benefit of the controller.
+
+\paragraph{Controller decisions.}
+Across the 80 runs with fine-tuning and adaptive execution, the controller extended 639 plans
+and interrupted 45.
+Of those interruptions, 40 occurred after movements 4--7 of the current plan and five occurred
+at movement 8 before the extension decision.
+The ablation measures the joint effect of extension and interruption.
 
 \begin{table}[htbp]
   \centering
@@ -406,63 +415,73 @@ model and evaluation pairs fixed.
   \end{tabular}
 \end{table}
 
+\begin{figure}[!ht]
+  \centering
+  \begingroup
+  \small
+  \setlength{\tabcolsep}{12pt}
+  \begin{tabular}{@{}ccc@{}}
+    \textbf{Starting scene} & \textbf{Original fixed-eight baseline} &
+      \textbf{Adaptive + fine-tuning} \\[2pt]
+    \includegraphics[width=0.12\linewidth]{paired-outcomes/scene-201-initial.png} &
+    \includegraphics[width=0.12\linewidth]{paired-outcomes/scene-201-fixed8-final.png} &
+    \includegraphics[width=0.12\linewidth]{paired-outcomes/scene-201-recovery12-final.png} \\
+    \textbf{(a) Gained success} & 92.21\% (failure) & 97.14\% (success) \\[2pt]
+    \includegraphics[width=0.12\linewidth]{paired-outcomes/scene-179-initial.png} &
+    \includegraphics[width=0.12\linewidth]{paired-outcomes/scene-179-fixed8-final.png} &
+    \includegraphics[width=0.12\linewidth]{paired-outcomes/scene-179-recovery12-final.png} \\
+    \textbf{(b) Negative flip} & 97.53\% (success) & 81.78\% (failure) \\
+  \end{tabular}
+  \endgroup
+  \caption{Paired PushT examples. (a) A gained success in scene 201 with prediction seed 60201.
+  (b) A negative flip in scene 179 with prediction seed 60179. Percentages show final coverage.}
+  \label{fig:paired-outcomes}
+\end{figure}
+
 \paragraph{Paired outcomes.}
-Table~\ref{tab:flips} shows that the combination gained 23 successes and lost nine.
-We refer to losses as negative flips, following the model-update literature \citep{yan2021}.
-For example, on scene 201 with prediction seed 60201, the baseline timed out at 92.21\% after 300
-movements and 38 model calls.
-The combination reached 97.14\% in 173 movements and 20 model calls.
-On scene 179 with prediction seed 60179, the baseline reached 97.53\% in 177 movements, while the
-combination timed out at 81.78\%.
-These cases illustrate why both gains and losses matter.
-Changing when the model is called can change the rest of the trajectory, and the aggregate
-comparison cannot identify a single cause for individual losses.
+Table~\ref{tab:flips} compares runs that share a starting scene and prediction seed.
+The combined method turned 23 baseline failures into successes and lost 9 baseline successes,
+for a net gain of 14. A baseline success that becomes a failure is a negative flip~\citep{yan2021}.
+Figure~\ref{fig:paired-outcomes} shows one gained success and one negative flip.
 
 \paragraph{Exploratory reinforcement learning comparison.}
-We also trained a visual Soft Actor-Critic policy \citep{haarnoja2018} with one training seed for
-100,000 online movements.
-The frozen deterministic actor completed 0 of 40 pushes, with 6.37\% mean final coverage, on the
-same starting scenes, observation inputs, stopping rule, and action space of pusher target positions.
-The pretrained diffusion baseline succeeded in 46 of 80 runs with 90.96\% mean final coverage.
-The policies had different training data and budgets, so this comparison describes that SAC
-checkpoint and provides context for the local ablation.
+We trained a visual Soft Actor-Critic (SAC) policy~\citep{haarnoja2018} for
+100,000 online movements using one training seed. SAC and the fixed-eight
+Diffusion Policy baseline used the same starting scenes, observation format,
+pusher-target action space, and stopping rule. Evaluated once per scene, the
+final SAC checkpoint succeeded in 0 of 40 runs (6.37\% average final coverage).
+\citet{balim2026} also reported 0\% success for SAC on their PushT-Vision benchmark
+after 3 million training interactions.
+Together, these results suggest that vision-based PushT is challenging for SAC under the tested training setups.
 
 \section{Limitations and future work}
-The evaluation uses one task, one fine-tuning seed, and 40 simulated scenes.
-The camera estimates rely on a known shape, calibrated workspace, and clean rendering.
-Their reliability under lighting variability, occlusion, or camera calibration error remains to be
-measured.
-The controller uses hand-chosen thresholds, and the test does not measure wall-clock control
-deadlines on a physical robot.
-A hardware evaluation could assess camera fit reliability and replanning delay under real contact
-dynamics.
+The evaluation uses simulated PushT, where the camera estimate relies on clean images, a known
+block shape, and a calibrated workspace. Physical pushing tests could measure how lighting,
+occlusion, and calibration errors affect the coverage estimate. They could also test whether the
+same thresholds remain effective and whether replanning meets the robot's timing requirements.
 
-The experiments assess the full expert-plus-recovery recipe and the full adaptive execution rule.
-Future work should separately test expert-only and recovery-only fine-tuning, and extension with and
-without early interruption, on new scenes and additional training seeds.
-Reducing negative flips deserves a separate objective.
-A preservation method should be evaluated by its retained baseline successes as well as its net
-success improvement.
+The evaluation used 40 held-out starting scenes and one fine-tuning seed. Repeating it with new
+scenes and additional seeds would test how consistently the gains hold. To understand what
+contributes to those gains, future experiments could compare the mixed fine-tuning recipe with
+expert-only and recovery-only variants. For the controller, testing plan extension with and
+without early interruption would isolate the effect of the interruption rule. Across these
+comparisons, tracking retained baseline successes alongside net gains would show whether a variant
+reduces negative flips.
 
 \section{Conclusion}
-Combining adaptive execution with recovery fine-tuning raised observed PushT success from 57.5\% to
-75.0\% and reduced model calls.
-With the fine-tuned model held fixed, adaptive execution reduced model calls by 18.6\%.
-The nine lost baseline successes show that the combined improvement still leaves room to preserve
-reliable existing behavior.
+On the held-out PushT scenes, combining adaptive execution with recovery fine-tuning raised
+the observed success rate from 57.5\% to 75.0\% and reduced model calls by 22.4\% relative to
+the original fixed-eight baseline. With the fine-tuned model held fixed, adaptive execution
+used 18.6\% fewer model calls than fixed-eight execution. The combined method also lost
+9 baseline successes, so reducing negative flips while preserving the overall gains remains
+a priority for future work.
 
 \paragraph{Contribution and reproducibility.}
-Qihang Feng designed the camera- and path-based execution controller, assembled the recovery data,
-implemented the limited fine-tuning procedure, and conducted the evaluation.
-The \href{https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy}{project
-repository} documents setup, checkpoint and data revisions, execution scripts, and saved results.
-The four-configuration protocol and output summaries are documented in the
-\href{https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/main/reports/2026-11-03-robotics-four-configuration-ablation.md}{ablation
-report}.
-The implementation uses Python 3.11 and the pinned dependencies in
-\texttt{requirements-robotics.txt}.
-The verification and summary stages of \texttt{experiments/robotics\_recovery\_fixed8.py} can verify
-the saved experiment and regenerate the aggregate results.
+Qihang Feng designed the camera- and path-based execution controller and the self-imitation fine-tuning method,
+and conducted the evaluation.
+To reproduce the results,
+follow the \href{https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/main/README.md}{README}
+in the project repository.
 
 \begin{ack}
 I thank the open-source community and the authors of the prior work on which this project builds.
@@ -472,7 +491,7 @@ assistant for their constructive feedback and support.
 
 \begingroup
 \raggedright
-\bibliographystyle{plainnat}
+\bibliographystyle{unsrtnat}
 \bibliography{references}
 \endgroup
 
