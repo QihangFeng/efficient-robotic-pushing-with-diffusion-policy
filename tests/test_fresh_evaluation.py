@@ -12,8 +12,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import fresh_evaluation as fresh
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.development import fresh_evaluation as fresh
 
 
 def test_directory():
@@ -97,7 +97,7 @@ class FrozenProtocolTest(unittest.TestCase):
                     key = (development / name).as_posix()
                     self.assertEqual(protocol["fingerprints"][key],
                                      fresh.adaptive.base.sha(development / name))
-                key = "experiments/fresh_evaluation.py"
+                key = "experiments/development/fresh_evaluation.py"
                 self.assertEqual(protocol["fingerprints"][key], fresh.adaptive.base.sha(Path(fresh.__file__)))
                 self.assertEqual(fresh.adaptive.RULES, original_rules)
 

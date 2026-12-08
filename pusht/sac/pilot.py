@@ -17,8 +17,9 @@ import numpy as np
 import psutil
 import torch
 
+from pusht.artifacts import ROOT
 
-ROOT = Path(__file__).resolve().parents[1]
+
 RESULTS = ROOT / "results" / "visual-sac-pilot"
 LOCAL_MODELS = ROOT / "tmp" / "visual-sac-models"
 SB3_VERSION = "2.7.1"

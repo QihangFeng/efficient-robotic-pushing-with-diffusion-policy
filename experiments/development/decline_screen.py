@@ -18,7 +18,7 @@ import time
 import numpy as np
 import torch
 
-import regression_diagnosis as diagnosis
+from experiments.development import regression_diagnosis as diagnosis
 
 
 base, adaptive, fresh = diagnosis.base, diagnosis.adaptive, diagnosis.fresh
@@ -196,7 +196,7 @@ def association_table(contexts):
 
 def fingerprints(cases):
     bindings = dict(base.read_json(OLD / "protocol.json")["fingerprints"])
-    for path in [Path("experiments/decline_screen.py"), OLD / "protocol.json", OLD / "restore-prefix-audit.json",
+    for path in [Path("experiments/development/decline_screen.py"), OLD / "protocol.json", OLD / "restore-prefix-audit.json",
                  OLD / "trials.json", base.OUTPUT / "protocol.json", base.OUTPUT / "labels.json",
                  base.OUTPUT / "visual-features.json.gz"]:
         bindings[path.as_posix()] = base.sha(path)

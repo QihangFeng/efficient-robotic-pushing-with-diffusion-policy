@@ -9,7 +9,7 @@ The demo covers 80 matched pairs from the [recovery confirmation evaluation](../
 
 ## Run locally
 
-Use Node.js 22.12 or later and Python 3.11 or later. The exporter uses `.venv-robotics` when available and falls back to system Python. Run these commands from the repository root.
+Use Node.js 22.12 or later and Python 3.11 or later. The exporter uses `.venv` when available and falls back to system Python. Run these commands from the repository root.
 
 ```powershell
 Set-Location frontend

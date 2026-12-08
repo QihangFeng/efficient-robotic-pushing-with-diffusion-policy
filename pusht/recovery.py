@@ -2,11 +2,10 @@
 
 from .artifacts import read_json, sha256, write_json
 from .evaluation import model_files
-from .legacy import experiment_module
 
 
 def failed_prefixes(source, branch_step):
-    rollout = experiment_module("generation_length")
+    from .diffusion import rollout
 
     protocol = read_json(source / "protocol.json")
     summary = read_json(source / "summary.json")
@@ -31,8 +30,8 @@ def failed_prefixes(source, branch_step):
 
 
 def run(source, output, model_dir, branch_step, retries, first_seed):
-    replay = experiment_module("failure_investigation")
-    rollout = experiment_module("generation_length")
+    from .diffusion import recovery as replay
+    from .diffusion import rollout
 
     protocol, prefixes = failed_prefixes(source, branch_step)
     model = model_files(model_dir, download=False)

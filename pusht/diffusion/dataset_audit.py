@@ -14,7 +14,6 @@ import json
 import math
 from pathlib import Path
 
-
 OUTPUT = Path("results/recovery-feasibility")
 DISCOVERY = Path("results/failure-patterns")
 PILOT = Path("results/benefit-pilot")
@@ -208,10 +207,14 @@ def build_audit(root=Path(".")):
     expected_labels = {(c["checkpoint_id"], sample, arm) for c in pilot["cases"]
                        for sample in pilot["label_seeds"] for arm in ["continue", "replan"]}
     assert len(label_keys) == len(set(label_keys)) and set(label_keys) == expected_labels
-    for filename in ["recovery_data_audit.py", "failure_investigation.py",
-                     "baseline_check.py", "benefit_pilot.py"]:
-        path = Path("experiments") / filename
-        bindings[path.as_posix()] = sha(root / path)
+    source_paths = (
+        "pusht/diffusion/dataset_audit.py",
+        "pusht/diffusion/recovery.py",
+        "pusht/diffusion/baseline.py",
+        "pusht/diffusion/replanning.py",
+    )
+    for source in source_paths:
+        bindings[source] = sha(root / source)
     originals, records = {}, []
     for episode in summary["episodes"]:
         relative = Path(episode["source_directory"]) / episode["trace"]

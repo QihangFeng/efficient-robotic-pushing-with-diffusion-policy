@@ -18,8 +18,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import staged_extension as screen
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.development import staged_extension as screen
 import test_stateful_budget as doubles
 
 
@@ -573,7 +573,7 @@ class ProtocolTest(unittest.TestCase):
             self.assertEqual(document["rules"], screen.adaptive.RULES)
             self.assertEqual(len(document["reused_controls"]), 40)
             self.assertEqual(len(document["fingerprints"]), 82)
-            self.assertIn("experiments/staged_extension.py", document["fingerprints"])
+            self.assertIn("experiments/development/staged_extension.py", document["fingerprints"])
             self.assertIn((previous / "protocol.json").as_posix(), document["fingerprints"])
             self.assertTrue(all(row["method"] in ("fixed8", "adaptive12")
                                 and row["scene"] in screen.DEVELOPMENT_SCENES

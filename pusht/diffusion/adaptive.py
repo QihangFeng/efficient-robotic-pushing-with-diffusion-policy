@@ -17,10 +17,10 @@ import gymnasium as gym
 import numpy as np
 import torch
 
-import benefit_pilot as base
-from baseline_check import load_policy, physical_state, states_match
-from feasibility import MemorySampler, observation_batch
-from visual_monitor import RollingVisualFeatures, VisualAlignmentEstimator
+from pusht.diffusion import replanning as base
+from pusht.diffusion.baseline import load_policy, physical_state, states_match
+from pusht.diffusion.setup import MemorySampler, observation_batch
+from pusht.diffusion.camera import RollingVisualFeatures, VisualAlignmentEstimator
 
 
 OUTPUT = Path("results/adaptive-length")
@@ -101,13 +101,12 @@ class AdaptiveLengthController:
 
 
 def fingerprints():
-    result = {"experiments/adaptive_length.py": base.sha(Path(__file__)),
+    result = {"pusht/diffusion/adaptive.py": base.sha(Path(__file__)),
               (OLD / "protocol.json").as_posix(): base.sha(OLD / "protocol.json"),
               (OLD / "visual-features.json.gz").as_posix(): base.sha(OLD / "visual-features.json.gz"),
               (OLD / "near-target-validation.json").as_posix(): base.sha(OLD / "near-target-validation.json")}
     result.update(base.source_fingerprints())
-    result.update({("experiments/" + name if name != "requirements-robotics.txt" else name): value
-                   for name, value in base.code_fingerprints().items()})
+    result.update(base.code_fingerprints())
     return result
 
 

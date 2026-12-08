@@ -13,9 +13,9 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import recovery_training as training
+from pusht.diffusion import training
 from test_recovery_feasibility import TinyPolicy, training_batch
 
 
@@ -423,7 +423,7 @@ class CliBindingTest(unittest.TestCase):
                 protocol, dataset, report, document, prepared, argv = self.fixture(Path(name))
                 prepared.manifest[field] = "changed"
                 with (patch.object(sys, "argv", argv),
-                      patch("recovery_pilot.verify", return_value=document),
+                      patch("experiments.ablation.pilot.verify", return_value=document),
                       patch.object(training, "PreparedWindows", return_value=prepared),
                       patch.object(training, "gpu_guard") as gpu):
                     with self.assertRaises(AssertionError):
@@ -447,7 +447,7 @@ class CliBindingTest(unittest.TestCase):
                                     "tensor_digest": training.tail_digest(state)}}
             report.write_text(json.dumps(saved), encoding="utf-8")
             with (patch.object(sys, "argv", argv),
-                  patch("recovery_pilot.verify", return_value=document),
+                  patch("experiments.ablation.pilot.verify", return_value=document),
                   patch.object(training, "PreparedWindows", return_value=prepared),
                   patch.object(training, "gpu_guard") as gpu,
                   patch.object(training, "train") as train):

@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import benefit_pilot as pilot
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion import replanning as pilot
 
 
 def features(step=33, pending=4, quality=True, warning_count=2, drawdown=0.05):

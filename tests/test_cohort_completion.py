@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cohort_completion as completion
+from experiments.development import cohort_completion as completion
 from test_adaptive_length import FakeEnvironment, FakePolicy, fake_physical_state
 
 

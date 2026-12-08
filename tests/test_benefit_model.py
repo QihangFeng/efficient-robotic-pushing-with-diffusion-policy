@@ -8,8 +8,8 @@ import unittest
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-from benefit_model import (aggregate_pairs, choose_threshold, fit_tree,
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion.benefit_model import (aggregate_pairs, choose_threshold, fit_tree,
                                     grouped_split, predict_tree, should_replan)
 
 

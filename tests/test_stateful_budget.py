@@ -18,8 +18,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import stateful_budget as screen
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.development import stateful_budget as screen
 
 
 def features(**changes):
@@ -772,7 +772,7 @@ class ProtocolTest(unittest.TestCase):
             self.assertFalse(document["runtime_truth_inputs"])
             self.assertEqual(document["schedule"], screen.schedule())
             self.assertEqual(document["reused_milestone_rules"], screen.adaptive.RULES)
-            self.assertIn("experiments/stateful_budget.py", document["fingerprints"])
+            self.assertIn("experiments/development/stateful_budget.py", document["fingerprints"])
             encoded = (output / "protocol.json").read_bytes()
             self.assertEqual(screen.prepare(output), document)
             self.assertEqual((output / "protocol.json").read_bytes(), encoded)

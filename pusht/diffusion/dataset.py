@@ -20,7 +20,9 @@ import zipfile
 
 import numpy as np
 
-import recovery_data_audit as audit
+from .simulator import physical_state
+
+from pusht.diffusion import dataset_audit as audit
 
 
 OUTPUT = Path("results/recovery-pilot")
@@ -180,20 +182,6 @@ def load_expert(episode, raw_dir=RAW):
                     "decoder": "PyAV sequential decode with explicit per-frame presentation-time checks"}
 
 
-def physical_state(env, observation):
-    """Same recorded quantities as the unchanged original collector, no fitting."""
-    base = env.unwrapped
-    radius = next(iter(base.agent.shapes)).radius
-    gap = min(shape.point_query(base.agent.position).distance - radius for shape in base.block.shapes)
-    shapes = sorted(base.block.shapes, key=lambda shape: tuple(tuple(v) for v in shape.get_vertices()))
-    vertices = [list(shape.body.local_to_world(v)) for shape in shapes for v in shape.get_vertices()]
-    return {"pusher_pos": list(base.agent.position), "pusher_velocity": list(base.agent.velocity),
-            "block_pos": list(base.block.position), "block_angle": float(base.block.angle),
-            "block_velocity": list(base.block.velocity), "block_angular_velocity": float(base.block.angular_velocity),
-            "block_vertices": vertices, "pusher_block_gap": float(gap), "coverage": float(base._get_coverage()),
-            "image_sha256": hashlib.sha256(observation["pixels"].tobytes()).hexdigest()}
-
-
 def load_record(record):
     trace = read(record["source"], compressed=True)
     if record["branch_after_step"]:
@@ -289,7 +277,7 @@ def prepare(output=OUTPUT, cache=CACHE, raw_dir=RAW):
         assert audit.sha(relative) == expected, f"Discovery source binding changed: {relative}"
     bindings.update({(audit.OUTPUT / "data-audit.json").as_posix(): audit.sha(audit.OUTPUT / "data-audit.json"),
                      (output / "protocol.json").as_posix(): audit.sha(output / "protocol.json"),
-                     "experiments/recovery_dataset.py": audit.sha(__file__)})
+                     "pusht/diffusion/dataset.py": audit.sha(__file__)})
     info = read(raw_dir / "meta/info.json")
     assert info["total_episodes"] == 206 and info["total_frames"] == 25650 and info["fps"] == 10
     assert info["features"]["observation.image"]["shape"] == [96, 96, 3]

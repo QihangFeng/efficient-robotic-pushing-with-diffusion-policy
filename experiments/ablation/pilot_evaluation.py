@@ -15,9 +15,9 @@ import time
 import numpy as np
 import torch
 
-import generation_length as gen
-import recovery_training as training
-import recovery_pilot as pilot
+from pusht.diffusion import rollout as gen
+from pusht.diffusion import training
+from experiments.ablation import pilot
 
 
 base, adaptive = gen.base, gen.adaptive

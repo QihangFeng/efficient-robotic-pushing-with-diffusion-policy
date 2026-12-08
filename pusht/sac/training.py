@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 import time
 
-import visual_sac as pilot
+from pusht.sac import pilot
 
 
 CHECKPOINTS = (25_000, 50_000, 100_000)

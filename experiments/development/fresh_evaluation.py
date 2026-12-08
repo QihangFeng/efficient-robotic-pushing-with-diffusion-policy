@@ -13,7 +13,7 @@ import time
 import numpy as np
 import torch
 
-import adaptive_length as adaptive
+from pusht.diffusion import adaptive
 
 
 OUTPUT = Path("results/fresh-evaluation")
@@ -43,7 +43,7 @@ def protocol_document():
     for name in ["protocol.json", "summary.json", "prefix-smoke.json"]:
         path = DEVELOPMENT / name
         fingerprints[path.as_posix()] = adaptive.base.sha(path)
-    fingerprints["experiments/fresh_evaluation.py"] = adaptive.base.sha(Path(__file__))
+    fingerprints["experiments/development/fresh_evaluation.py"] = adaptive.base.sha(Path(__file__))
     return {"scope": "20 fresh initial scenes, three methods, 60 attempts; unchanged controller",
             "seeds": SEEDS, "methods": METHODS, "rules": dict(adaptive.RULES),
             "prediction_repeats_per_scene": 1, "max_total_actions": 300,

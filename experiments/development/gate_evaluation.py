@@ -18,8 +18,8 @@ import time
 import numpy as np
 import torch
 
-import decline_screen as screen
-import weighted_gate as gate
+from experiments.development import decline_screen as screen
+from experiments.development import weighted_gate as gate
 
 
 diagnosis, adaptive, base = screen.diagnosis, screen.adaptive, screen.base
@@ -57,7 +57,7 @@ def protocol_document(output):
     development = development_document()
     assert base.read_json(output / "development.json") == development
     fingerprints = dict(base.read_json(screen.OUTPUT / "protocol.json")["fingerprints"])
-    paths = [Path("experiments/weighted_gate.py"), Path(__file__).relative_to(Path.cwd()),
+    paths = [Path("experiments/development/weighted_gate.py"), Path(__file__).relative_to(Path.cwd()),
              *[screen.OUTPUT / name for name in ["protocol.json", "cases.json", "comparisons.json",
                                                "summary.json", "independent-audit.json"]]]
     for record in base.read_json(screen.OUTPUT / "comparisons.json")["records"]:

@@ -6,7 +6,6 @@ from pathlib import Path
 
 from .artifacts import archived_bytes, read_json, sha256, write_json
 from .evaluation import ABLATION_SCENES
-from .legacy import experiment_module
 
 
 def recovery_sources(run, validation_scenes):
@@ -52,7 +51,7 @@ def trace_path(source, field, output, published):
 
 
 def run(output, recovery_run, published, validation_scenes, expert_dir):
-    dataset = experiment_module("recovery_dataset")
+    from .diffusion import dataset
 
     if published:
         if validation_scenes is not None:

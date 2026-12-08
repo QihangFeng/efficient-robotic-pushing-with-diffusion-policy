@@ -1,6 +1,5 @@
 """CPU-only protocol contract tests; no model construction or GPU operations."""
 
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
@@ -8,10 +7,7 @@ import unittest
 from unittest.mock import patch
 
 
-PATH = Path(__file__).parents[1] / "experiments/recovery_pilot.py"
-SPEC = importlib.util.spec_from_file_location("recovery_pilot_contract", PATH)
-pilot = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(pilot)
+from experiments.ablation import pilot
 
 
 class ProtocolTests(unittest.TestCase):

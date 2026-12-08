@@ -24,7 +24,7 @@ import numpy as np
 import psutil
 import torch
 
-from feasibility import MemorySampler, WEIGHTS_SHA256, gpu_status
+from pusht.diffusion.setup import MemorySampler, WEIGHTS_SHA256, gpu_status
 
 
 OUTPUT = Path("results/recovery-feasibility")
@@ -198,7 +198,7 @@ def train_one_update(policy, batch, lr=1e-5):
 
 
 def recovery_rows():
-    from baseline_check import states_match
+    from pusht.diffusion.baseline import states_match
     prefix, branch, metadata = read(PREFIX), read(RECOVERY), read(SIDECAR)
     assert metadata["seed"] == 2 and metadata["branch_step"] == OBSERVATION_STEP
     assert metadata["success"] and metadata["identical_branch_state"]
@@ -212,7 +212,7 @@ def recovery_rows():
 
 
 def reconstruct_sample():
-    from baseline_check import physical_state, states_match
+    from pusht.diffusion.baseline import physical_state, states_match
     import gymnasium as gym
     rows = recovery_rows()
     env = gym.make("gym_pusht/PushT-v0", obs_type="pixels_agent_pos", max_episode_steps=300)
@@ -248,8 +248,8 @@ def run(args):
     import lerobot.policies.diffusion.modeling_diffusion as installed
     import lerobot.policies.diffusion.configuration_diffusion as installed_config
     import lerobot.policies.normalize as installed_normalize
-    import baseline_check as baseline
-    import feasibility as feasibility
+    from pusht.diffusion import baseline
+    from pusht.diffusion import setup as feasibility
 
     target = args.output_dir / "training-gate.json"
     if target.exists():

@@ -21,9 +21,9 @@ import time
 import numpy as np
 import torch
 
-import adaptive_length as adaptive
-import fresh_evaluation as fresh
-from baseline_check import replay_prefix
+from pusht.diffusion import adaptive
+from experiments.development import fresh_evaluation as fresh
+from pusht.diffusion.baseline import replay_prefix
 
 
 OUTPUT = Path("results/regression-diagnosis")
@@ -108,7 +108,7 @@ def saved_analysis():
 def protocol_document(output):
     fresh.verify_protocol(fresh.OUTPUT)
     bindings = dict(fresh.protocol_document()["fingerprints"])
-    bindings["experiments/regression_diagnosis.py"] = base.sha(Path(__file__))
+    bindings["experiments/development/regression_diagnosis.py"] = base.sha(Path(__file__))
     for name in ["protocol.json", "summary.json", "episodes.json"]:
         path = fresh.OUTPUT / name
         bindings[path.as_posix()] = base.sha(path)

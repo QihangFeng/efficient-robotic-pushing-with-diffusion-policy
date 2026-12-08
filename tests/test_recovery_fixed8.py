@@ -10,8 +10,8 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import recovery_fixed8 as screen
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.ablation import fixed_eight as screen
 from test_recovery_confirmation import ToyPolicy
 
 

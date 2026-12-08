@@ -1,7 +1,7 @@
 """Thirty fixed-eight discovery attempts; conditional same-state recovery pilot.
 
 This is diagnostic infrastructure, not an adaptive controller. Run from the
-repository root with .venv-robotics. Existing six recordings remain untouched.
+repository root with .venv. Existing six recordings remain untouched.
 """
 
 from __future__ import annotations
@@ -19,14 +19,14 @@ import gymnasium as gym
 import numpy as np
 import torch
 
-from baseline_check import (
+from pusht.diffusion.baseline import (
     load_policy, pair_contact_observer, physical_state, prime_history,
     replay_prefix, run_episode, write_json,
     states_match,
 )
-from feasibility import MODEL_ID, MODEL_REVISION, WEIGHTS_SHA256
-from feasibility import observation_batch
-from trajectory_analysis import RULES, analyze_collection
+from pusht.diffusion.setup import MODEL_ID, MODEL_REVISION, WEIGHTS_SHA256
+from pusht.diffusion.setup import observation_batch
+from pusht.diffusion.trajectory_analysis import RULES, analyze_collection
 
 
 SEEDS = list(range(30))

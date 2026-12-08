@@ -20,7 +20,7 @@ import numpy as np
 import psutil
 import torch
 
-import recovery_feasibility as feasibility
+from pusht.diffusion import training_support as feasibility
 
 
 TAIL = feasibility.TAIL
@@ -346,7 +346,7 @@ def main():
     parser.add_argument("--artifacts-dir", type=Path, default=Path("data/prepared/robotics/recovery-pilot/training"))
     parser.add_argument("--report", type=Path, default=Path("results/recovery-pilot/training.json"))
     args = parser.parse_args()
-    import recovery_pilot as pilot
+    from experiments.ablation import pilot
     protocol = pilot.verify(args.protocol.parent)
     assert protocol["training"] == SETTINGS
     bindings = dict(protocol["fingerprints"])
@@ -370,7 +370,7 @@ def main():
         return
     guard = gpu_guard()
     torch.set_num_threads(4)
-    from baseline_check import load_policy
+    from pusht.diffusion.baseline import load_policy
     policy, _ = load_policy(Path("data/raw/robotics/diffusion_pusht"))
     with feasibility.MemorySampler() as memory:
         torch.cuda.reset_peak_memory_stats()

@@ -15,16 +15,18 @@ To run the original baseline locally, you’ll need Git, Python 3.11, and an NVI
 ```powershell
 git clone https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy.git
 cd efficient-robotic-pushing-with-diffusion-policy
-py -3.11 -m venv .venv-robotics
-.\.venv-robotics\Scripts\python.exe -m pip install -r requirements-robotics.txt
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-pusht.txt
 ```
+
+If the Windows launcher cannot find Python 3.11, run `-m venv .venv` with the full path to your Python 3.11 executable.
 
 **Run the baseline on one starting scene.**
 
 ```powershell
 $env:HF_HUB_DISABLE_XET = "1"
 $env:HF_HOME = Join-Path (Get-Location) "data\raw\huggingface"
-.\.venv-robotics\Scripts\python.exe -m pusht evaluate --download
+.\.venv\Scripts\python.exe -m pusht evaluate --download
 ```
 
 The first run downloads the public checkpoint (about 1 GB). The command saves the outcome, movement count, model calls, runtime, and trace under `results/cli-evaluation-repeat/`. See the [CLI command guide](reports/cli.md) for options and examples.

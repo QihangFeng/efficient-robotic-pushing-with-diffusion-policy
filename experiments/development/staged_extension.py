@@ -18,7 +18,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 
-import generation_length as gen
+from pusht.diffusion import rollout as gen
 
 
 adaptive, base = gen.adaptive, gen.base

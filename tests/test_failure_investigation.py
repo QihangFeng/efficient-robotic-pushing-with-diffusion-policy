@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import failure_investigation as investigation
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion import recovery as investigation
 
 
 class RecoveryHelpersTest(unittest.TestCase):

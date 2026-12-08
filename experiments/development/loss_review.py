@@ -14,7 +14,7 @@ import math
 from pathlib import Path
 import statistics
 
-import decision_review as previous
+from experiments.development import decision_review as previous
 
 
 OUTPUT = Path("results/loss-review")

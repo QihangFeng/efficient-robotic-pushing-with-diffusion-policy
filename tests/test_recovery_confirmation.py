@@ -10,8 +10,8 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import recovery_confirmation as confirmation
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.ablation import confirmation
 
 
 def temporary():

@@ -12,8 +12,8 @@ from statistics import mean
 import sys
 import time
 
-import visual_sac as sac
-from baseline_check import physical_state, states_match
+from pusht.sac import pilot as sac
+from pusht.diffusion.baseline import physical_state, states_match
 
 
 ROOT = sac.ROOT
@@ -136,7 +136,7 @@ def run(output, checkpoint_record=None, scenes=SCENES):
                                                  "shapely", "opencv-python", "pygame")}
     assert all(reference_protocol["packages"][name] == installed for name, installed in packages.items())
     references = read_reference()
-    paths = [Path(__file__).resolve(), Path(sac.__file__), ROOT / "experiments" / "baseline_check.py",
+    paths = [Path(__file__).resolve(), Path(sac.__file__), ROOT / "pusht/diffusion/baseline.py",
              checkpoint_record.parent / "protocol.json", checkpoint_record,
              *(REFERENCE / name for name in ("protocol.json", "eval-bindings.json", "evaluation.json")), checkpoint]
     sha256 = {(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path).as_posix(): sac.fingerprint(path)

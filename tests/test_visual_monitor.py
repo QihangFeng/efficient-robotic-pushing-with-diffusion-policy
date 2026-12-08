@@ -7,8 +7,8 @@ import unittest
 import cv2
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-from visual_monitor import (
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion.camera import (
     FEATURE_NAMES, GOAL_POSE, RECTANGLES, RollingVisualFeatures,
     VisualAlignmentEstimator, _rotation,
     _near_target_errors,

@@ -14,8 +14,8 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import recovery_feasibility as recovery
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion import training_support as recovery
 
 
 def recording(length=30):

@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import gate_evaluation as evaluation
+from experiments.development import gate_evaluation as evaluation
 from test_adaptive_length import FakeEnvironment, FakePolicy, fake_physical_state
 
 
@@ -186,7 +186,7 @@ class FrozenBindingTest(unittest.TestCase):
                 self.assertEqual(first["selected"], CONFIGS)
                 self.assertEqual(first["normalization"], evaluation.gate.NORMALIZATION)
                 self.assertEqual(first["checkpoint"]["weights_sha256"], evaluation.base.WEIGHTS_SHA256)
-                self.assertEqual(first["fingerprints"]["experiments/gate_evaluation.py"],
+                self.assertEqual(first["fingerprints"]["experiments/development/gate_evaluation.py"],
                                  evaluation.base.sha(Path(evaluation.__file__)))
                 self.assertEqual(evaluation.prepare(output), first)
                 self.assertEqual(evaluation.verify_protocol(output), first)

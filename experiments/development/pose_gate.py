@@ -21,7 +21,7 @@ import gym_pusht
 import numpy as np
 import psutil
 
-import visual_monitor as visual
+from pusht.diffusion import camera as visual
 
 
 OUTPUT = Path("results/pose-gate")
@@ -170,7 +170,7 @@ def discovery():
             cases.append({"seed": episode["seed"], "scene_success": episode["success"], **item,
                           "source_trace": path.as_posix(), "image_sha256": rows[index]["after"]["image_sha256"],
                           "previous_image_sha256": previous_state["image_sha256"]})
-    for path in [SOURCE, VALIDATION, Path("experiments/visual_monitor.py"), Path(__file__).relative_to(Path.cwd())]:
+    for path in [SOURCE, VALIDATION, Path("pusht/diffusion/camera.py"), Path(__file__).relative_to(Path.cwd())]:
         bindings[path.as_posix()] = sha(path)
     return loaded, cases, bindings
 

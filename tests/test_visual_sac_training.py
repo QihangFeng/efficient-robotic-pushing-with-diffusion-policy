@@ -4,8 +4,8 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import visual_sac_training as training
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.sac import training
 
 
 class Guard:

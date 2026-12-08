@@ -14,8 +14,8 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import regression_diagnosis as diagnosis
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.development import regression_diagnosis as diagnosis
 
 
 def test_directory():
@@ -158,7 +158,7 @@ class FrozenDiagnosisProtocolTest(unittest.TestCase):
                 self.assertEqual(first["trials"], diagnosis.trial_specs())
                 self.assertEqual(first["max_total_actions"], 300)
                 self.assertEqual(first["restore_truth_coverage_absolute_tolerance"], 1e-12)
-                self.assertEqual(first["fingerprints"]["experiments/regression_diagnosis.py"],
+                self.assertEqual(first["fingerprints"]["experiments/development/regression_diagnosis.py"],
                                  diagnosis.base.sha(Path(diagnosis.__file__)))
                 self.assertEqual(first["fingerprints"][(milestone / "summary.json").as_posix()],
                                  diagnosis.base.sha(milestone / "summary.json"))

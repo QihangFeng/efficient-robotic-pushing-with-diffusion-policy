@@ -13,7 +13,7 @@ import time
 import numpy as np
 import torch
 
-import recovery_evaluation as old
+from experiments.ablation import pilot_evaluation as old
 
 
 base, gen, training, adaptive = old.base, old.gen, old.training, old.adaptive

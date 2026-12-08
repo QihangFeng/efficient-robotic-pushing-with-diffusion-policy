@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import loss_review as review
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.development import loss_review as review
 
 
 def state(coverage=.8, block=(256., 256.), angle=math.pi / 4,

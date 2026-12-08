@@ -3,12 +3,11 @@
 import hashlib
 import json
 
-from .artifacts import archived_bytes
-from .legacy import experiment_module
+from ..artifacts import archived_bytes
 
 
 def train(output):
-    visual_sac_training = experiment_module("visual_sac_training")
+    from . import training as visual_sac_training
 
     summary = archived_bytes("results/robotics-visual-sac-pilot/pilot/summary.json")
     source = archived_bytes("experiments/robotics_visual_sac.py")
@@ -24,7 +23,7 @@ def train(output):
 
 
 def evaluate(output, checkpoint_record, scenes):
-    visual_sac_comparison = experiment_module("visual_sac_comparison")
+    from . import comparison as visual_sac_comparison
 
     visual_sac_comparison.run(output, checkpoint_record, scenes)
     return {"output": output.as_posix()}

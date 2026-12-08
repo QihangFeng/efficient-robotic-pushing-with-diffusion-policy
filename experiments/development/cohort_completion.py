@@ -17,9 +17,9 @@ import time
 import numpy as np
 import torch
 
-import adaptive_length as adaptive
-import fresh_evaluation as fresh
-import gate_evaluation as saved
+from pusht.diffusion import adaptive
+from experiments.development import fresh_evaluation as fresh
+from experiments.development import gate_evaluation as saved
 
 
 base = adaptive.base

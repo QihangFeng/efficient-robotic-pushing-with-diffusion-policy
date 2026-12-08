@@ -22,7 +22,7 @@ import numpy as np
 import torch
 from lerobot.policies.diffusion import configuration_diffusion, modeling_diffusion
 
-import adaptive_length as adaptive
+from pusht.diffusion import adaptive
 
 
 base = adaptive.base

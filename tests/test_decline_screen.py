@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import decline_screen as screen
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.development import decline_screen as screen
 
 
 POINTS = {53: 131, 54: 193, 59: 151, 62: 85, 65: 160, 67: 146}

@@ -13,9 +13,9 @@ from unittest.mock import patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import adaptive_length as adaptive
-from adaptive_length import (
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion import adaptive
+from pusht.diffusion.adaptive import (
     AdaptiveLengthController, extension_candidate, plan_continuity,
 )
 

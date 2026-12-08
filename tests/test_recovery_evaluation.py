@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import recovery_evaluation as evaluation
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.ablation import pilot_evaluation as evaluation
 
 
 def temporary():

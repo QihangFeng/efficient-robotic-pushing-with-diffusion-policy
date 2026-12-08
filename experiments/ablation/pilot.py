@@ -15,9 +15,9 @@ from pathlib import Path
 
 
 OUTPUT = Path("results/recovery-pilot")
-SOURCES = ["recovery_pilot.py", "recovery_dataset.py",
-           "recovery_training.py", "recovery_evaluation.py",
-           "recovery_feasibility.py", "recovery_data_audit.py"]
+SOURCES = ["experiments/ablation/pilot.py", "pusht/diffusion/dataset.py",
+           "pusht/diffusion/training.py", "experiments/ablation/pilot_evaluation.py",
+           "pusht/diffusion/training_support.py", "pusht/diffusion/dataset_audit.py"]
 TRAINING = {"optimizer_steps": 600, "accumulation": 4, "lr": 1e-5,
             "weight_decay": 0., "seed": 51000, "validation_seed": 51001,
             "validation_windows_per_group": 32,
@@ -53,18 +53,18 @@ def check_output(output):
 
 
 def protocol_document():
-    import generation_length as gen
-    import recovery_dataset as dataset
+    from pusht.diffusion import rollout as gen
+    from pusht.diffusion import dataset
     import lerobot.policies.normalize as normalization
 
     inherited = gen.protocol_document()
     sources = {**inherited["fingerprints"],
-               **{f"experiments/{name}": sha(Path("experiments") / name) for name in SOURCES},
+               **{path: sha(path) for path in SOURCES},
                "results/recovery-feasibility/data-audit.json":
                    sha("results/recovery-feasibility/data-audit.json"),
                (gen.base.MODEL / "config.json").as_posix(): sha(gen.base.MODEL / "config.json"),
                (gen.base.MODEL / "model.safetensors").as_posix(): gen.base.WEIGHTS_SHA256,
-               "requirements-robotics.txt": sha("requirements-robotics.txt")}
+               "requirements-pusht.txt": sha("requirements-pusht.txt")}
     return {
         "scope": "One bounded final-block recovery-rehearsal training pilot; 60 new evaluation attempts",
         "date_utc": "2026-10-16", "milestone": gen.MILESTONE,

@@ -13,7 +13,7 @@ import time
 import numpy as np
 import torch
 
-import recovery_confirmation as prior
+from experiments.ablation import confirmation as prior
 
 
 base, gen, training, adaptive = prior.base, prior.gen, prior.training, prior.adaptive

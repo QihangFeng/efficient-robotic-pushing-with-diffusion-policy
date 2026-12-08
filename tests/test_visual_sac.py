@@ -7,8 +7,8 @@ import unittest
 import gymnasium as gym
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import visual_sac as pilot
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.sac import pilot
 
 
 class VisualSACTests(unittest.TestCase):

@@ -7,7 +7,6 @@ from statistics import mean
 from .artifacts import (
     PUBLISHED_TAIL, bind_run, locked_run, read_json, sha256, write_json,
 )
-from .legacy import experiment_module
 
 
 CONTROLLERS = {"fixed-eight": "fixed8", "adaptive": "adaptive12"}
@@ -31,7 +30,7 @@ def schedule(scenes, draws, conditions):
 
 
 def model_files(model_dir, download):
-    feasibility = experiment_module("feasibility")
+    from .diffusion import setup as feasibility
 
     config = model_dir / "config.json"
     weights = model_dir / "model.safetensors"
@@ -105,8 +104,8 @@ def summarize(records):
 
 
 def run(output, model_dir, download, checkpoint, scenes, draws, max_steps, conditions):
-    rollout = experiment_module("generation_length")
-    weights = experiment_module("recovery_training")
+    from .diffusion import rollout
+    from .diffusion import training as weights
 
     uses_fine_tuning = any(policy == "fine-tuned" for policy, _ in conditions)
     model = model_files(model_dir, download)

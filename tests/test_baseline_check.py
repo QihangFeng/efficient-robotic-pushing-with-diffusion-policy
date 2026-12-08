@@ -8,8 +8,8 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-from baseline_check import (
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion.baseline import (
     local_probes, physical_state, passive_simulator_test, replay_prefix, screen_candidates, states_match, vertex_motion,
 )
 import gymnasium as gym

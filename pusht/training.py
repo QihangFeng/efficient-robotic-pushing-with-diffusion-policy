@@ -2,11 +2,10 @@
 
 from .artifacts import bind_run, locked_run, read_json, sha256, write_json
 from .evaluation import model_files
-from .legacy import experiment_module
 
 
 def run(manifest, output, model_dir, steps):
-    training = experiment_module("recovery_training")
+    from .diffusion import baseline, training
 
     model = model_files(model_dir, download=False)
     if not read_json(manifest).get("complete"):
@@ -32,7 +31,7 @@ def run(manifest, output, model_dir, steps):
         else:
             training.gpu_guard()
             training.torch.set_num_threads(4)
-            policy, _ = experiment_module("baseline_check").load_policy(model_dir)
+            policy, _ = baseline.load_policy(model_dir)
             report = training.train(policy, dataset, output / "checkpoint", settings, bindings)
             write_json(report_path, report)
     return {"checkpoint": report["final_head"]["path"], "optimizer_steps": report["final_head"]["optimizer_step"]}

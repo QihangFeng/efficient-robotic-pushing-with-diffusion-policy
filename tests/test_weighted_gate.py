@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import weighted_gate as gate
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from experiments.development import weighted_gate as gate
 
 
 def features(**changes):

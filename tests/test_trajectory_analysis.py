@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-from trajectory_analysis import analyze_collection, analyze_trace
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion.trajectory_analysis import analyze_collection, analyze_trace
 
 
 def trace(coverage, initial=0.5, chunk_length=8):

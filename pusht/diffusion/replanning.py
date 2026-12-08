@@ -2,7 +2,7 @@
 
 Prepare uses existing camera-feature replays, labels use matched continuations,
 and evaluation uses previously unused episodes. No runtime simulator state reaches
-the controller. Run from the repository root using .venv-robotics.
+the controller. Run from the repository root using .venv.
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ import gymnasium as gym
 import numpy as np
 import torch
 
-from baseline_check import load_policy, physical_state, prime_history, states_match
-from failure_investigation import continuation, load_records
-from feasibility import MODEL_ID, MODEL_REVISION, WEIGHTS_SHA256, observation_batch, MemorySampler
-from visual_monitor import FEATURE_NAMES, MONITOR_RULES, RollingVisualFeatures, VisualAlignmentEstimator
-from benefit_model import aggregate_pairs, choose_threshold, fit_tree, predict_tree
+from pusht.diffusion.baseline import load_policy, physical_state, prime_history, states_match
+from pusht.diffusion.recovery import continuation, load_records
+from pusht.diffusion.setup import MODEL_ID, MODEL_REVISION, WEIGHTS_SHA256, observation_batch, MemorySampler
+from pusht.diffusion.camera import FEATURE_NAMES, MONITOR_RULES, RollingVisualFeatures, VisualAlignmentEstimator
+from pusht.diffusion.benefit_model import aggregate_pairs, choose_threshold, fit_tree, predict_tree
 
 
 OUTPUT = Path("results/benefit-pilot")
@@ -68,10 +68,11 @@ def source_fingerprints():
 
 
 def code_fingerprints():
-    names = ["benefit_pilot.py", "visual_monitor.py", "benefit_model.py",
-             "baseline_check.py", "failure_investigation.py", "feasibility.py"]
-    return {**{name: sha(Path(__file__).parent / name) for name in names},
-            "requirements-robotics.txt": sha(Path("requirements-robotics.txt"))}
+    names = ["replanning.py", "camera.py", "benefit_model.py",
+             "baseline.py", "recovery.py", "setup.py"]
+    paths = [Path(__file__).resolve().parent / name for name in names]
+    paths = [path.relative_to(Path.cwd()) for path in paths] + [Path("requirements-pusht.txt")]
+    return {path.as_posix(): sha(path) for path in paths}
 
 
 def vector(features):

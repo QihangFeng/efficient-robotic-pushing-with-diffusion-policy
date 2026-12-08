@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
-import recovery_data_audit as audit
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pusht.diffusion import dataset_audit as audit
 
 
 def state(step, coverage=.2):
