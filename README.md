@@ -4,7 +4,7 @@ In **PushT**, a simulated pusher moves a T-shaped block into a goal outline. We 
 
 [Explore recorded runs in the interactive demo](https://qihangfeng.github.io/efficient-robotic-pushing-with-diffusion-policy/) · [Read the final report](course-deliverables/final-report/final-report.pdf)
 
-[Getting started](#getting-started) · [Results](#results) · [How it works](#how-it-works) · [Reproduce the experiments](#reproduce-the-experiments) · [Credits](#credits)
+[Getting started](#getting-started) · [Results](#results) · [How it works](#how-it-works) · [Credits](#credits)
 
 ## Getting started
 
@@ -58,16 +58,6 @@ After movement 8, the controller can reuse up to four more movements from the sa
 We restart from saved states in failed pushes and keep retries that reach the goal. We mix them with expert demonstrations and use that data to fine-tune only the model’s final convolution block.
 
 ![Recovery fine-tuning with expert demonstrations and successful retries](course-deliverables/assets/recovery-fine-tuning-workflow.png)
-
-## Reproduce the experiments
-
-The published runs use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5). Run the commands in the guides from that checkout.
-
-1. Prepare the training data and recreate the fine-tuned checkpoint. [Training instructions](reports/recovery-pilot.md#reproduction)
-2. Run the original model with both execution rules and the fine-tuned model with adaptive execution. [Confirmation experiment](reports/recovery-confirmation.md#reproduction)
-3. Evaluate the fine-tuned model with fixed-eight execution and regenerate the four-configuration comparison. [Ablation instructions](reports/four-configuration-ablation.md#reproduction-and-limits)
-
-The prepared training data and fine-tuned weights are generated locally. The repository includes the [experiment scripts](experiments/), [tests](tests/), and [saved results and protocols](results/README.md).
 
 ## Credits
 

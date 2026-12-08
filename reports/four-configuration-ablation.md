@@ -6,7 +6,7 @@ This completes the proposal's two-by-two comparison: original or fine-tuned weig
 
 ## Scope and fixed conditions
 
-Only the missing trained/fixed-eight condition was collected: **80 new scored attempts** on scene seeds 170–209, with prediction-draw offsets 60000 and 70000. The other three conditions reuse all 240 attempts from the [completed confirmation](recovery-confirmation.md). These are forty initial scenes and two stochastic prediction samples per scene, not eighty independent scenes. The earlier twenty-scene training pilot is not pooled into this comparison.
+Only the missing trained/fixed-eight condition was collected: **80 new scored attempts** on scene seeds 170–209, with prediction-draw offsets 60000 and 70000. The other three conditions reuse all 240 attempts from the [completed confirmation](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/recovery-confirmation.md). These are forty initial scenes and two stochastic prediction samples per scene, not eighty independent scenes. The earlier twenty-scene training pilot is not pooled into this comparison.
 
 The checkpoint is exactly the previous final-update-600 output block. No training, checkpoint selection, controller tuning or generation change occurred. All conditions use the pinned public architecture, H16 generation, two observation frames, 100 denoising steps and a 300-movement limit. Success requires true target coverage strictly greater than 95%. Failed attempts remain in every average.
 
@@ -90,7 +90,7 @@ The separate [raw-artifact audit](../results/recovery-fixed8/artifact-audit.json
 
 The commands in this section use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5).
 
-Use the project Python 3.11 environment and the exact trained artifact produced by the [training pilot](recovery-pilot.md). The [original confirmation](recovery-confirmation.md) is required for the reused reference arms. Existing completed results are preserved when running validation or summarization:
+Use the project Python 3.11 environment and the exact trained artifact produced by the [training pilot](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/recovery-pilot.md). The [original confirmation](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/recovery-confirmation.md) is required for the reused reference arms. Existing completed results are preserved when running validation or summarization:
 
 ```powershell
 .\.venv-robotics\Scripts\python.exe experiments\robotics_recovery_fixed8.py --stage verify

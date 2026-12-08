@@ -24,7 +24,7 @@ We use **20 predetermined fresh scene seeds, 50–69**, with all three methods o
 | Fixed-twelve | Execute up to twelve movements per prediction; no added camera monitor |
 | Adaptive eight/twelve | At movement eight, retain the four cached movements only if the existing camera/path rule permits; otherwise predict again, with the existing bounded early-interruption rule |
 
-All methods directly reuse `evaluate_episode` from the frozen [adaptive-length runner](../experiments/adaptive_length.py). The [development report](history/adaptive-length.md) defines its exact thresholds, extension/interruption guards, camera inputs, existing prefix checks and limitations. No parameters, neural weights, observation history, denoising schedule or source files from the previous pilots are changed.
+All methods directly reuse `evaluate_episode` from the frozen [adaptive-length runner](../experiments/adaptive_length.py). The [development report](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/history/adaptive-length.md) defines its exact thresholds, extension/interruption guards, camera inputs, existing prefix checks and limitations. No parameters, neural weights, observation history, denoising schedule or source files from the previous pilots are changed.
 
 The checkpoint is the pinned [LeRobot Diffusion Policy model](https://huggingface.co/lerobot/diffusion_pusht), revision `84a7c23178445c6bbf7e1a884ff497017910f653`. Each attempt has the same 300-movement limit and succeeds only when physical target coverage is strictly greater than 95%. Random generators reset to the scene seed before each method; sampling noise is aligned by prediction-call order, not physical time. There is **one prediction-randomness sample per method per scene**, not repeated independent policy seeds. Method order rotates across scenes to reduce systematic runtime-order bias.
 
@@ -165,7 +165,7 @@ Before claiming a contribution from interruption, discuss a small extension-only
 
 The commands in this section use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5).
 
-Use the existing `.venv-robotics`, public checkpoint and laptop setup from the [feasibility report](laptop-feasibility.md). No training or paid API is required. Keep reruns in the Git-ignored repeat directory so the authoritative evidence is not overwritten.
+Use the existing `.venv-robotics`, public checkpoint and laptop setup from the [feasibility report](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/laptop-feasibility.md). No training or paid API is required. Keep reruns in the Git-ignored repeat directory so the authoritative evidence is not overwritten.
 
 ```powershell
 .\.venv-robotics\Scripts\python.exe -m unittest discover -s tests -p 'test_robotics_*.py'
@@ -177,4 +177,4 @@ Use the existing `.venv-robotics`, public checkpoint and laptop setup from the [
 
 ## Attribution
 
-The frozen action predictor is reused [Diffusion Policy, Chi et al.](https://arxiv.org/abs/2303.04137); the physics, rendered camera and success criterion are reused [Gym-PushT](https://github.com/huggingface/gym-pusht). Our course contribution is the lightweight execution rule and its evaluation, not the simulator or pretrained policy. Adaptive replanning and action chunks have established precedent; see the [literature review](history/replanning-literature.md). This fresh evaluation tests our adaptation, not a claim that adaptive execution itself is new.
+The frozen action predictor is reused [Diffusion Policy, Chi et al.](https://arxiv.org/abs/2303.04137); the physics, rendered camera and success criterion are reused [Gym-PushT](https://github.com/huggingface/gym-pusht). Our course contribution is the lightweight execution rule and its evaluation, not the simulator or pretrained policy. Adaptive replanning and action chunks have established precedent; see the [literature review](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/history/replanning-literature.md). This fresh evaluation tests our adaptation, not a claim that adaptive execution itself is new.
