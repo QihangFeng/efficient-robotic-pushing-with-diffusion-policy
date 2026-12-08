@@ -10,7 +10,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 `evaluate --download` runs the original fixed-eight baseline on scene 0. It downloads the pinned original checkpoint if needed and writes the run to `results/cli-evaluation-repeat/`. Run any command with `--help` to see its options.
 
-Reusable Diffusion Policy and visual SAC code lives in [`pusht/`](../pusht/). The paper-specific [ablation runners](../experiments/ablation/) and [development studies](../experiments/development/) are grouped under `experiments/`.
+Reusable Diffusion Policy and visual SAC code lives in [`pusht/`](../pusht/). The paper's [ablation runners](../experiments/ablation/) live under `experiments/`. Earlier [development studies](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/bf74d80af467ae2ec3cd07ae7a252f403f8950fd/experiments/development) are available in Git history.
 
 ## Evaluate Diffusion Policy
 
