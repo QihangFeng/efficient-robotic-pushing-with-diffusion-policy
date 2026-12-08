@@ -24,6 +24,7 @@ import numpy as np
 import psutil
 import torch
 
+from pusht.artifacts import MODEL_DIR
 from pusht.diffusion.setup import MemorySampler, WEIGHTS_SHA256, gpu_status
 
 
@@ -323,7 +324,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", type=Path, default=Path("data/raw/robotics/diffusion_pusht"))
+    parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--output-dir", type=Path, default=OUTPUT)
     args = parser.parse_args()
     with MemorySampler() as memory:

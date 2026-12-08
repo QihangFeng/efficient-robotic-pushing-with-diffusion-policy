@@ -20,6 +20,7 @@ import numpy as np
 import psutil
 import torch
 
+from pusht.artifacts import CHECKPOINTS_DIR, MODEL_DIR
 from pusht.diffusion import training_support as feasibility
 
 
@@ -343,7 +344,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protocol", type=Path, default=Path("results/recovery-pilot/protocol.json"))
     parser.add_argument("--dataset", type=Path, default=Path("results/recovery-pilot/dataset.json"))
-    parser.add_argument("--artifacts-dir", type=Path, default=Path("data/prepared/robotics/recovery-pilot/training"))
+    parser.add_argument("--artifacts-dir", type=Path,
+                        default=CHECKPOINTS_DIR / "diffusion-policy" / "pilot-rebuild")
     parser.add_argument("--report", type=Path, default=Path("results/recovery-pilot/training.json"))
     args = parser.parse_args()
     from experiments.ablation import pilot
@@ -371,7 +373,7 @@ def main():
     guard = gpu_guard()
     torch.set_num_threads(4)
     from pusht.diffusion.baseline import load_policy
-    policy, _ = load_policy(Path("data/raw/robotics/diffusion_pusht"))
+    policy, _ = load_policy(MODEL_DIR)
     with feasibility.MemorySampler() as memory:
         torch.cuda.reset_peak_memory_stats()
         result = train(policy, dataset, args.artifacts_dir, SETTINGS, bindings)

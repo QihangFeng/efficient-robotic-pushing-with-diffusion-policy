@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .artifacts import MODEL_DIR, PUBLISHED_TAIL
+from .artifacts import CHECKPOINTS_DIR, EXPERT_DIR, MODEL_DIR, PUBLISHED_TAIL, TRAINING_DATA_DIR
 from .evaluation import ABLATION_DRAWS, ABLATION_SCENES, CONDITIONS, CONTROLLERS
 
 
@@ -131,10 +131,9 @@ def make_parser():
     sources.add_argument("--published", action="store_true", help="rebuild the published recovery dataset")
     prepare.add_argument("--validation-scenes", nargs="+", type=integer, metavar="SEED",
                          help="hold out these whole scenes from a new recovery dataset")
-    prepare.add_argument("--expert-dir", type=Path,
-                         default=Path("data/raw/robotics/pusht-expert/hf-v2-a16737f"),
+    prepare.add_argument("--expert-dir", type=Path, default=EXPERT_DIR,
                          help="cache for pinned expert files (default: %(default)s)")
-    output_option(prepare, "data/prepared/robotics/cli-dataset")
+    output_option(prepare, TRAINING_DATA_DIR / "cli-dataset")
     prepare.set_defaults(handler=prepare_data)
 
     training = commands.add_parser("fine-tune", help="fine-tune the final convolution block")
@@ -142,13 +141,13 @@ def make_parser():
     training.add_argument("--steps", type=positive, default=600,
                           help="AdamW updates (default: %(default)s)")
     model_options(training)
-    output_option(training, "data/prepared/robotics/cli-fine-tune")
+    output_option(training, CHECKPOINTS_DIR / "diffusion-policy" / "cli-fine-tune")
     training.set_defaults(handler=fine_tune)
 
     sac = commands.add_parser("sac", help="train or evaluate the visual SAC comparator")
     sac_commands = sac.add_subparsers(dest="sac_command", required=True, metavar="COMMAND")
     sac_train = sac_commands.add_parser("train", help="run the bounded visual SAC training experiment")
-    output_option(sac_train, "results/cli-sac-training-repeat")
+    output_option(sac_train, CHECKPOINTS_DIR / "visual-sac" / "cli-training")
     sac_train.set_defaults(handler=train_sac)
     sac_eval = sac_commands.add_parser("evaluate", help="compare SAC with saved fixed-eight attempts")
     sac_eval.add_argument("--checkpoint-record", type=Path, help="movement checkpoint JSON from sac train")

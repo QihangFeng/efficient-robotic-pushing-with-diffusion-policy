@@ -27,6 +27,7 @@ import numpy as np
 import psutil
 import torch
 
+from pusht.artifacts import MODEL_DIR
 MODEL_ID = "lerobot/diffusion_pusht"
 MODEL_REVISION = "84a7c23178445c6bbf7e1a884ff497017910f653"
 WEIGHTS_SHA256 = "995d14d35db57d95c35ad9704c3d79c8612b7bc45f3877e5c46c2cdc516856a8"
@@ -209,7 +210,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", type=Path, default=Path("data/raw/robotics/diffusion_pusht"))
+    parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--sim-only", action="store_true")
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])

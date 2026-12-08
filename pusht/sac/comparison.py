@@ -13,7 +13,7 @@ from statistics import mean
 import sys
 import time
 
-from pusht.artifacts import FROZEN_COMMIT, archived_bytes
+from pusht.artifacts import CHECKPOINTS_DIR, FROZEN_COMMIT, archived_bytes
 from pusht.sac import pilot as sac
 from pusht.diffusion.baseline import physical_state, states_match
 
@@ -134,12 +134,15 @@ def run(output, checkpoint_record=None, scenes=SCENES):
 
     if not scenes or len(set(scenes)) != len(scenes) or not set(scenes) <= set(SCENES):
         raise ValueError("Choose distinct comparison scenes from 170–209.")
-    published = checkpoint_record is None
-    checkpoint_record = (TRAINING / "movements-100000.json" if published else checkpoint_record).resolve()
+    published_record = (TRAINING / "movements-100000.json").resolve()
+    checkpoint_record = published_record if checkpoint_record is None else checkpoint_record.resolve()
+    published = checkpoint_record == published_record
     previous = read_json(checkpoint_record)
-    checkpoint = ROOT / previous["checkpoint"]
     if published:
         assert previous["movements"] == 100_000 and previous["updates"] == 99_000
+        checkpoint = ROOT / CHECKPOINTS_DIR / "visual-sac" / "movements-100000.zip"
+    else:
+        checkpoint = ROOT / previous["checkpoint"]
     assert sac.fingerprint(checkpoint) == previous["checkpoint_sha256"]
     assert version("stable-baselines3") == sac.SB3_VERSION and sac.torch.cuda.is_available()
     references, reference_packages, reference_fingerprints = read_reference()

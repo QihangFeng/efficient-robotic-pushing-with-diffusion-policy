@@ -20,6 +20,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 
+from pusht.artifacts import MODEL_DIR
 from pusht.diffusion.baseline import load_policy, physical_state, prime_history, states_match
 from pusht.diffusion.recovery import continuation, load_records
 from pusht.diffusion.setup import MODEL_ID, MODEL_REVISION, WEIGHTS_SHA256, observation_batch, MemorySampler
@@ -29,7 +30,7 @@ from pusht.diffusion.benefit_model import aggregate_pairs, choose_threshold, fit
 
 OUTPUT = Path("results/benefit-pilot")
 DISCOVERY = Path("results/failure-patterns")
-MODEL = Path("data/raw/robotics/diffusion_pusht")
+MODEL = MODEL_DIR
 LABEL_SEEDS = [3000, 3001, 3002]
 EVALUATION_SEEDS = list(range(30, 50))
 METHODS = ["fixed8", "fixed4", "warning_rule", "learned_gate"]

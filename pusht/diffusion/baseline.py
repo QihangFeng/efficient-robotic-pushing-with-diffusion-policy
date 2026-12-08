@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 import time
 
+from pusht.artifacts import MODEL_DIR
 from pusht.diffusion.setup import (
     MODEL_ID, MODEL_REVISION, WEIGHTS_SHA256, observation_batch, summarize,
 )
@@ -364,7 +365,7 @@ def make_review_plot(episodes, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", type=Path, default=Path("data/raw/robotics/diffusion_pusht"))
+    parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--output-dir", type=Path, default=Path("results/baseline-check"))
     parser.add_argument("--video-dir", type=Path, default=Path("tmp/robotics-baseline-videos"))
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(6)))

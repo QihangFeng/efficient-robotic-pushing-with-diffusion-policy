@@ -25,11 +25,13 @@ If the Windows launcher cannot find Python 3.11, run `-m venv .venv` with the fu
 
 ```powershell
 $env:HF_HUB_DISABLE_XET = "1"
-$env:HF_HOME = Join-Path (Get-Location) "data\raw\huggingface"
+$env:HF_HOME = Join-Path (Get-Location) "tmp\huggingface"
 .\.venv\Scripts\python.exe -m pusht evaluate --download
 ```
 
 The first run downloads the public checkpoint (about 1 GB). The command saves the outcome, movement count, model calls, runtime, and trace under `results/cli-evaluation-repeat/`. See the [CLI command guide](reports/cli.md) for options and examples.
+
+[See where datasets and checkpoints are stored](data/README.md).
 
 ## Results
 

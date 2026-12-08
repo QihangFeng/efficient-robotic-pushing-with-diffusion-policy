@@ -18,9 +18,9 @@ course-materials/
 !.env.example
 !.env.template
 
-# Downloaded/prepared datasets and scratch files
-/data/raw/
-/data/prepared/
+# Local datasets, checkpoints, and scratch files
+/data/*
+!/data/README.md
 /tmp/
 
 # Local third-party checkouts; not vendored

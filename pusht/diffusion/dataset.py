@@ -20,14 +20,15 @@ import zipfile
 
 import numpy as np
 
+from pusht.artifacts import EXPERT_DIR, TRAINING_DATA_DIR
 from .simulator import physical_state
 
 from pusht.diffusion import dataset_audit as audit
 
 
 OUTPUT = Path("results/recovery-pilot")
-CACHE = Path("data/prepared/robotics/recovery-pilot")
-RAW = Path("data/raw/robotics/pusht-expert/hf-v2-a16737f")
+CACHE = TRAINING_DATA_DIR / "pilot-rebuild"
+RAW = EXPERT_DIR
 REPO = "lerobot/pusht"
 REVISION = "a16737ffb6c8dbe935291b9fd2f36d14c9bf0820"
 EXPERT_EPISODES = list(range(80))

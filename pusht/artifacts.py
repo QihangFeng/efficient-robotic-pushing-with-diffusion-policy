@@ -9,8 +9,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 FROZEN_COMMIT = "fc2b5c75a84c84ceba29060da69e60a7f2bb35e5"
-MODEL_DIR = Path("data/raw/robotics/diffusion_pusht")
-PUBLISHED_TAIL = Path("data/prepared/robotics/recovery-pilot/training/final-tail.pt")
+CHECKPOINTS_DIR = Path("data/checkpoints")
+MODEL_DIR = CHECKPOINTS_DIR / "diffusion-policy" / "original"
+EXPERT_DIR = Path("data/expert/hf-v2-a16737f")
+TRAINING_DATA_DIR = Path("data/expert-and-recovery")
+PUBLISHED_TAIL = CHECKPOINTS_DIR / "diffusion-policy" / "fine-tuned" / "final-tail.pt"
 
 
 def read_json(path):

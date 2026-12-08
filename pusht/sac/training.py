@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import time
 
+from pusht.artifacts import CHECKPOINTS_DIR
 from pusht.sac import pilot
 
 
@@ -17,7 +18,7 @@ CHECKPOINTS = (25_000, 50_000, 100_000)
 MAX_SECONDS = 75 * 60
 WARMUP = 1000
 RESULTS = pilot.ROOT / "results" / "visual-sac-training"
-MODELS = pilot.ROOT / "tmp" / "visual-sac-training-models"
+MODELS = pilot.ROOT / CHECKPOINTS_DIR / "visual-sac" / "training"
 PILOT_SOURCE = Path(pilot.__file__)
 
 

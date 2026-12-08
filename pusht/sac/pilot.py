@@ -17,11 +17,11 @@ import numpy as np
 import psutil
 import torch
 
-from pusht.artifacts import ROOT
+from pusht.artifacts import CHECKPOINTS_DIR, ROOT
 
 
 RESULTS = ROOT / "results" / "visual-sac-pilot"
-LOCAL_MODELS = ROOT / "tmp" / "visual-sac-models"
+LOCAL_MODELS = ROOT / CHECKPOINTS_DIR / "visual-sac" / "pilot"
 SB3_VERSION = "2.7.1"
 TRAIN_SEED = 20261105
 TRAIN_SCENE_RANGE = (100_000, 1_000_000)  # upper endpoint exclusive

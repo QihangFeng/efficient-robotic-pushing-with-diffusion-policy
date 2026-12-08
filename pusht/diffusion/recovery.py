@@ -19,6 +19,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 
+from pusht.artifacts import MODEL_DIR
 from pusht.diffusion.baseline import (
     load_policy, pair_contact_observer, physical_state, prime_history,
     replay_prefix, run_episode, write_json,
@@ -351,7 +352,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=["collect", "analyze", "recover", "review"], required=True)
     parser.add_argument("--output-dir", type=Path, default=OUTPUT)
-    parser.add_argument("--model-dir", type=Path, default=Path("data/raw/robotics/diffusion_pusht"))
+    parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(4)
