@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 from importlib.metadata import version
 import json
 import os
@@ -12,14 +13,16 @@ from statistics import mean
 import sys
 import time
 
+from pusht.artifacts import FROZEN_COMMIT, archived_bytes
 from pusht.sac import pilot as sac
 from pusht.diffusion.baseline import physical_state, states_match
 
 
 ROOT = sac.ROOT
-REFERENCE = ROOT / "results" / "recovery-confirmation"
-TRAINING = ROOT / "results" / "visual-sac-training" / "standard-01"
-OUTPUT = ROOT / "results" / "visual-sac-comparison"
+BASELINE = ROOT / "results" / "baseline"
+FROZEN_REFERENCE = "results/robotics-recovery-confirmation"
+TRAINING = ROOT / "results" / "visual-sac" / "training"
+OUTPUT = ROOT / "results" / "visual-sac-comparison-repeat"
 SCENES = tuple(range(170, 210))
 DRAWS = (60000, 70000)
 METRICS = ("success", "final_coverage", "peak_coverage", "movements")
@@ -32,13 +35,17 @@ def read_json(path):
 
 
 def read_reference():
-    saved = read_json(REFERENCE / "evaluation.json")
+    # Keep the shared confirmation manifests in their original checkout.
+    sources = {
+        name: archived_bytes(f"{FROZEN_REFERENCE}/{name}")
+        for name in ("protocol.json", "eval-bindings.json", "evaluation.json")
+    }
+    fingerprints = {name: hashlib.sha256(data).hexdigest() for name, data in sources.items()}
+    saved = json.loads(sources["evaluation.json"])
     assert saved["complete"] and saved["backbone_unchanged"]
-    bindings = REFERENCE / "eval-bindings.json"
-    protocol = REFERENCE / "protocol.json"
-    binding = read_json(bindings)
-    assert binding["inputs"]["protocol_sha256"] == sac.fingerprint(protocol)
-    protocol_data = read_json(protocol)
+    binding = json.loads(sources["eval-bindings.json"])
+    assert binding["inputs"]["protocol_sha256"] == fingerprints["protocol.json"]
+    protocol_data = json.loads(sources["protocol.json"])
     assert tuple(protocol_data["scenes"]) == SCENES and tuple(protocol_data["draw_offsets"]) == DRAWS
     assert protocol_data["max_steps"] == sac.MAX_MOVEMENTS
     pairs = {}
@@ -50,9 +57,9 @@ def read_reference():
         assert key not in pairs and trial["method"] == "fixed8"
         assert trial["execution"] == 8 and trial["horizon"] == 16
         assert record["head_digest"] == binding["original_head_digest"]
-        assert record["eval_bindings_sha256"] == sac.fingerprint(bindings)
+        assert record["eval_bindings_sha256"] == fingerprints["eval-bindings.json"]
         name = f"scene-{key[0]}-draw-{key[1]}-fixed8.trace.json.gz"
-        path = REFERENCE / "evaluation" / "fixed8" / name
+        path = BASELINE / name
         assert trial["trace"] == name and trial["trace_sha256"] == sac.fingerprint(path)
         with gzip.open(path, "rt", encoding="utf-8") as stream:
             trace = json.load(stream)
@@ -66,7 +73,11 @@ def read_reference():
                       "initial": trial["initial"], "movements": trial["steps"],
                       "final_coverage": coverage[-1], "peak_coverage": max(trial["initial"]["coverage"], *coverage)}
     assert set(pairs) == {(scene, draw) for scene in SCENES for draw in DRAWS}
-    return {scene: [pairs[scene, draw] for draw in DRAWS] for scene in SCENES}
+    references = {scene: [pairs[scene, draw] for draw in DRAWS] for scene in SCENES}
+    archived_fingerprints = {
+        f"{FROZEN_COMMIT}:{FROZEN_REFERENCE}/{name}": digest for name, digest in fingerprints.items()
+    }
+    return references, protocol_data["packages"], archived_fingerprints
 
 
 def evaluate_scene(model, env, scene, references):
@@ -131,16 +142,15 @@ def run(output, checkpoint_record=None, scenes=SCENES):
         assert previous["movements"] == 100_000 and previous["updates"] == 99_000
     assert sac.fingerprint(checkpoint) == previous["checkpoint_sha256"]
     assert version("stable-baselines3") == sac.SB3_VERSION and sac.torch.cuda.is_available()
-    reference_protocol = read_json(REFERENCE / "protocol.json")
+    references, reference_packages, reference_fingerprints = read_reference()
     packages = {name: version(name) for name in ("torch", "numpy", "gym-pusht", "gymnasium", "pymunk",
                                                  "shapely", "opencv-python", "pygame")}
-    assert all(reference_protocol["packages"][name] == installed for name, installed in packages.items())
-    references = read_reference()
+    assert all(reference_packages[name] == installed for name, installed in packages.items())
     paths = [Path(__file__).resolve(), Path(sac.__file__), ROOT / "pusht/diffusion/baseline.py",
-             checkpoint_record.parent / "protocol.json", checkpoint_record,
-             *(REFERENCE / name for name in ("protocol.json", "eval-bindings.json", "evaluation.json")), checkpoint]
+             checkpoint_record.parent / "protocol.json", checkpoint_record, checkpoint]
     sha256 = {(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path).as_posix(): sac.fingerprint(path)
               for path in paths}
+    sha256.update(reference_fingerprints)
     protocol = {"scenes": scenes, "diffusion_draw_offsets": DRAWS, "sac_attempts_per_scene": 1,
                 "sac_inference": "deterministic, CUDA, frozen checkpoint", "sac_training_seed": sac.TRAIN_SEED,
                 "sac_training_movements": previous["movements"],

@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 FRONTEND = Path(__file__).resolve().parent
-EVALUATION = FRONTEND.parent / "results" / "recovery-confirmation" / "evaluation"
+RESULTS = FRONTEND.parent / "results"
 REPLAY_DIR = FRONTEND / "public" / "replays"
 INDEX_FILE = FRONTEND / "src" / "data" / "replay-index.json"
 SCENES = range(170, 210)
@@ -57,7 +57,7 @@ def frame(state: dict, path: Path, movement: int) -> dict:
 
 
 def read_run(folder: str, method: str, scene: int, draw: int) -> tuple[dict, dict]:
-    path = EVALUATION / folder / f"scene-{scene}-draw-{draw}-{method}.json"
+    path = RESULTS / folder / f"scene-{scene}-draw-{draw}-{method}.json"
     run = json.loads(path.read_text(encoding="utf-8"))
     trace_path = path.with_suffix(".trace.json.gz")
     compressed = trace_path.read_bytes()
@@ -115,8 +115,8 @@ def export() -> dict[Path, str]:
     summaries = []
     for scene in SCENES:
         for draw in DRAWS:
-            baseline_run, baseline = read_run("fixed8", "fixed8", scene, draw)
-            adaptive_run, adaptive = read_run("recovery12", "adaptive12", scene, draw)
+            baseline_run, baseline = read_run("baseline", "fixed8", scene, draw)
+            adaptive_run, adaptive = read_run("combined", "adaptive12", scene, draw)
             if not matched_start(baseline_run, adaptive_run):
                 raise ValueError(f"Expected a matched start for scene {scene}, draw {draw}")
 

@@ -1,4 +1,4 @@
-import { comparisons, methods } from '../../results/recovery-fixed8/summary.json'
+import { comparisons, methods } from '../../results/ablation-summary.json'
 
 const configurations = [
   ['fixed8', 'Original', 'Fixed eight'],

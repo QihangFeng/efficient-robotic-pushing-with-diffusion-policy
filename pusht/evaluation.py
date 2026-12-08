@@ -52,7 +52,7 @@ def checkpoint_digest(path):
         raise ValueError(f"Fine-tuned weights are missing: {path}. Run fine-tune or pass --checkpoint.")
     digest = sha256(path)
     if path.resolve() == PUBLISHED_TAIL.resolve():
-        expected = read_json(Path("results/recovery-pilot/training.json"))["final_head"]["sha256"]
+        expected = read_json(Path("results/fine-tuned-only/training.json"))["final_head"]["sha256"]
         if digest != expected:
             raise ValueError(f"The published fine-tuned checkpoint hash differs: {path}")
     return digest

@@ -10,7 +10,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 `evaluate --download` runs the original fixed-eight baseline on scene 0. It downloads the pinned original checkpoint if needed and writes the run to `results/cli-evaluation-repeat/`. Run any command with `--help` to see its options.
 
-Reusable Diffusion Policy and visual SAC code lives in [`pusht/`](../pusht/). The paper's [ablation runners](../experiments/ablation/) live under `experiments/`. Earlier [development studies](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/bf74d80af467ae2ec3cd07ae7a252f403f8950fd/experiments/development) are available in Git history.
+Reusable Diffusion Policy and visual SAC code lives in [`pusht/`](../pusht/). Browse the [saved results by method](../results/README.md). The original research runners and their path-bound evidence are in the [frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5). Earlier [development studies](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/bf74d80af467ae2ec3cd07ae7a252f403f8950fd/experiments/development) are also in Git history.
 
 ## Evaluate Diffusion Policy
 
@@ -98,7 +98,7 @@ Install the SAC packages into their isolated dependency directory once.
 
 `sac train` runs the bounded research protocol with up to 100,000 movements and checkpoints at 25,000, 50,000, and 100,000. Its time, resource, and development-progress checks can stop it earlier. `--output-dir DIR` selects a new directory and defaults to `results/cli-sac-training-repeat/`. It saves checkpoint ZIPs and their JSON records.
 
-`sac evaluate` defaults to the local published 100,000-movement checkpoint. Use `--checkpoint-record FILE` to evaluate a checkpoint from a new run. It evaluates SAC once per scene and compares it with both saved fixed-eight draws for each matched scene. Use `--scenes SEED ...` for a subset of 170–209 and `--output-dir DIR` for a new destination. The default destination is `results/cli-sac-evaluation-repeat/`.
+`sac evaluate` defaults to the local published 100,000-movement checkpoint. Use `--checkpoint-record FILE` to evaluate a checkpoint from a new run. It evaluates SAC once per scene and compares it with both saved fixed-eight draws for each matched scene. Use a Git clone with history so the command can verify the baseline traces against the frozen confirmation records. Use `--scenes SEED ...` for a subset of 170–209 and `--output-dir DIR` for a new destination. The default destination is `results/cli-sac-evaluation-repeat/`.
 
 ```powershell
 & $py -m pusht sac evaluate --scenes 170 171 --output-dir results/sac-smoke-repeat

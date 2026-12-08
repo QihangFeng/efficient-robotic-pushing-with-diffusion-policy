@@ -44,6 +44,8 @@ Each setup ran on the same **40 held-out starting scenes** with two prediction s
 
 The combined method raised success from **57.5% to 75.0%** and used **22.4% fewer model calls** than the original fixed-eight baseline. It gained 23 successes and lost 9 on matched runs. Adding adaptive execution to the fine-tuned model cut calls by 18.6%.
 
+[Browse the saved attempts and ablation summary](results/README.md).
+
 ## How it works
 
 Diffusion Policy uses camera images and pusher positions to plan a sequence of movements. The original baseline executes the first eight movements, then asks the model for a new plan.

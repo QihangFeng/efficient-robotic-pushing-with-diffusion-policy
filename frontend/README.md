@@ -1,6 +1,6 @@
 # PushT experiment replay
 
-The demo covers 80 matched pairs from the [recovery confirmation evaluation](../results/recovery-confirmation/evaluation/), with 40 starting scenes and two prediction draws per scene. Each pair compares original fixed-eight execution with fine-tuned adaptive execution. The two featured replays are shown below.
+The demo compares 80 matched pairs from the [original fixed-eight](../results/baseline/) and [fine-tuned adaptive](../results/combined/) evaluations, with 40 starting scenes and two prediction draws per scene. The two featured replays are shown below.
 
 | Scene | Draw offset | Original fixed-eight | Fine-tuned adaptive |
 | --- | ---: | --- | --- |

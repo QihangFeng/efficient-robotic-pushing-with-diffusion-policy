@@ -6,7 +6,9 @@ on:
       - main
     paths:
       - 'frontend/**'
-      - 'results/recovery-fixed8/summary.json'
+      - 'results/ablation-summary.json'
+      - 'results/baseline/**'
+      - 'results/combined/**'
       - '.github/workflows/deploy-demo.yml'
 
 permissions:

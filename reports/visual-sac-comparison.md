@@ -21,11 +21,11 @@ All SAC attempts reached the movement limit. SAC briefly improved on starting co
 
 The commands in this section use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5).
 
-Use the existing `.venv-robotics`, the isolated SAC dependencies, and the local checkpoint listed in the [training record](../results/visual-sac-training/standard-01/movements-100000.json). Use a fresh output directory for a repeat.
+Use the existing `.venv-robotics`, the isolated SAC dependencies, and the local checkpoint listed in the [training record](../results/visual-sac/training/movements-100000.json). Use a fresh output directory for a repeat.
 
 ```powershell
 .\.venv-robotics\Scripts\python.exe -B experiments\robotics_visual_sac_comparison.py --output results\robotics-visual-sac-comparison-repeat
 .\.venv-robotics\Scripts\python.exe -B -m unittest discover -s tests -p 'test_robotics_visual_sac*.py' -v
 ```
 
-All six focused tests passed. A separate artifact check verified source and checkpoint hashes, all 40 starting-state matches, the 80 saved fixed-eight records, the movement and success rules, and the reported metrics and intervals. The [protocol](../results/visual-sac-comparison/protocol.json), [step traces](../results/visual-sac-comparison/sac-traces.json.gz), and [per-scene summary](../results/visual-sac-comparison/summary.json) record the comparison.
+All six focused tests passed. A separate artifact check verified source and checkpoint hashes, all 40 starting-state matches, the 80 saved fixed-eight records, the movement and success rules, and the reported metrics and intervals. The [protocol](../results/visual-sac/protocol.json), [step traces](../results/visual-sac/sac-traces.json.gz), and [per-scene summary](../results/visual-sac/summary.json) record the comparison.
