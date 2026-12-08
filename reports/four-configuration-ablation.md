@@ -86,24 +86,17 @@ Across all eighty scored attempts, the new condition executed 17,439 movements a
 
 The separate [raw-artifact audit](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5/results/robotics-recovery-fixed8/artifact-audit.json) checked all 320 model identities, 70,797 recorded movements, eighty new matched prefixes, every table entry and all five paired comparisons. It independently recalculated statistics from JSON and compressed traces without importing the collector, running inference or replaying physics. It also verified that prior evidence and frozen source hashes remain unchanged.
 
-## Reproduction and limits
+## Rerun with the current CLI
 
-The commands in this section use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5).
-
-Use the project Python 3.11 environment and the exact trained artifact produced by the [training pilot](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/recovery-pilot.md). The [original confirmation](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/recovery-confirmation.md) is required for the reused reference arms. Existing completed results are preserved when running validation or summarization:
+Follow [Getting started](../README.md#getting-started). This rerun requires the published fine-tuned checkpoint, which is stored outside Git. Place it at `data/checkpoints/diffusion-policy/fine-tuned/final-tail.pt` and run from the repository root.
 
 ```powershell
-.\.venv-robotics\Scripts\python.exe experiments\robotics_recovery_fixed8.py --stage verify
-.\.venv-robotics\Scripts\python.exe experiments\robotics_recovery_fixed8.py --stage summarize
-.\.venv-robotics\Scripts\python.exe experiments\robotics_recovery_fixed8_audit.py
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pusht ablation --download
 ```
 
-For a separate reproduction, use the dedicated ignored repeat directory. This repeats the missing eighty attempts on the same inspected scenes; it is not a new generalization cohort:
+The CLI evaluates all four configurations on scenes 170–209 with prediction draw offsets 60000 and 70000. It writes 320 attempts and a summary under `results/cli-ablation-repeat/`. Use the [archived ablation instructions](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5/reports/2026-11-03-robotics-four-configuration-ablation.md#reproduction-and-limits) for the original workflow, which collected the 80 fine-tuned fixed-eight attempts and reused 240 confirmation attempts.
 
-```powershell
-.\.venv-robotics\Scripts\python.exe experiments\robotics_recovery_fixed8.py --stage prepare --output-dir results\robotics-recovery-fixed8-repeat
-.\.venv-robotics\Scripts\python.exe experiments\robotics_recovery_fixed8.py --stage run --output-dir results\robotics-recovery-fixed8-repeat
-.\.venv-robotics\Scripts\python.exe experiments\robotics_recovery_fixed8_audit.py --output-dir results\robotics-recovery-fixed8-repeat
-```
+## Limits
 
 Do not run concurrent GPU collectors. No new model or method should be tuned on these scenes and then described as unseen evaluation. This comparison uses one trained checkpoint in clean, paused two-dimensional simulation. It does not establish recovery-data-specific causation, real-camera robustness, real-time deployment or physical-robot performance. The adaptive component includes the complete visual/path controller; this experiment does not separate extension from interruption. Preserve the designated milestone `0f40449`, the exact final600 checkpoint and the three-arm confirmation as existing evidence.

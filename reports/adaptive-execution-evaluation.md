@@ -161,19 +161,18 @@ Keep adaptive action reuse as the course method: the fresh data provide a meanin
 
 Before claiming a contribution from interruption, discuss a small extension-only versus combined-rule ablation. Repeating prediction seeds under the same frozen rules would separately test stochastic reliability. Those are proposed next tasks, not experiments included here. Seeds 50–69 are now used evaluation data; any method revised after inspecting them needs a separate future evaluation rather than calling these scenes fresh again.
 
-## Reproduction
+## Rerun with the current CLI
 
-The commands in this section use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5).
-
-Use the existing `.venv-robotics`, public checkpoint and laptop setup from the [feasibility report](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/ec30762cc476bac7f9d5c97dc0a71e573c8ce37b/reports/laptop-feasibility.md). No training or paid API is required. Keep reruns in the Git-ignored repeat directory so the authoritative evidence is not overwritten.
+Follow [Getting started](../README.md#getting-started), then run these commands from the repository root. They evaluate original fixed-eight and original adaptive execution on scenes 50–69, with one prediction draw per scene and the scene number as its seed.
 
 ```powershell
-.\.venv-robotics\Scripts\python.exe -m unittest discover -s tests -p 'test_robotics_*.py'
-.\.venv-robotics\Scripts\python.exe experiments\robotics_fresh_evaluation.py --stage prepare --output-dir results/robotics-fresh-evaluation-repeat
-.\.venv-robotics\Scripts\python.exe experiments\robotics_fresh_evaluation.py --stage run --output-dir results/robotics-fresh-evaluation-repeat
+$py = ".\.venv\Scripts\python.exe"
+$scenes = 50..69
+& $py -m pusht evaluate --download --controller fixed-eight --scenes $scenes --output-dir results/fixed-eight-50-69-repeat
+& $py -m pusht evaluate --controller adaptive --scenes $scenes --output-dir results/adaptive-50-69-repeat
 ```
 
-`run` resumes verified completed attempts, but refuses to rerun a directory that already contains a completed summary. Use `--stage summarize` to inspect completed evidence. Resource measurements describe the latest collector invocation; if recovery requires resuming, distinguish those measurements from total collection time.
+For the original three-way comparison, including fixed-twelve and verification of the saved results, use the [archived evaluation instructions](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5/reports/2026-10-12-robotics-fresh-evaluation.md#reproduction).
 
 ## Attribution
 

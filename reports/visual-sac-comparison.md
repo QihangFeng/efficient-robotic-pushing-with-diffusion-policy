@@ -17,15 +17,15 @@ Both policies use two camera frames and their pusher positions, absolute x–y m
 
 All SAC attempts reached the movement limit. SAC briefly improved on starting coverage in six scenes and finished above starting coverage in four. Its best peak was 37.65% on scene 171. The paired success difference (SAC minus fixed eight) was −57.5 percentage points, with a 40-scene bootstrap interval of −70.0 to −45.0 percentage points. This interval describes variation across starting scenes for the two saved policies. The result concerns one SAC training seed and the stated training budget.
 
-## Reproduction
+## Rerun with the current CLI
 
-The commands in this section use the original paths in [the frozen `fc2b5c7` checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5).
-
-Use the existing `.venv-robotics`, the isolated SAC dependencies, and the local checkpoint listed in the [training record](../results/visual-sac/training/movements-100000.json). Use a fresh output directory for a repeat.
+Install the isolated dependencies from the [CLI guide](cli.md#run-visual-sac) and use a Git clone with history. The published SAC checkpoint is stored outside Git. Place it at `data/checkpoints/visual-sac/movements-100000.zip` and run from the repository root.
 
 ```powershell
-.\.venv-robotics\Scripts\python.exe -B experiments\robotics_visual_sac_comparison.py --output results\robotics-visual-sac-comparison-repeat
-.\.venv-robotics\Scripts\python.exe -B -m unittest discover -s tests -p 'test_robotics_visual_sac*.py' -v
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pusht sac evaluate
 ```
+
+The command evaluates SAC once on each of the 40 scenes and compares it with the two saved fixed-eight draws per scene. The default destination is `results/cli-sac-evaluation-repeat/`. Use `--output-dir` to choose a fresh directory for another run. See the [archived comparison instructions](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/blob/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5/reports/2026-11-06-robotics-visual-sac-comparison.md#reproduction) for the original commands.
 
 All six focused tests passed. A separate artifact check verified source and checkpoint hashes, all 40 starting-state matches, the 80 saved fixed-eight records, the movement and success rules, and the reported metrics and intervals. The [protocol](../results/visual-sac/protocol.json), [step traces](../results/visual-sac/sac-traces.json.gz), and [per-scene summary](../results/visual-sac/summary.json) record the comparison.

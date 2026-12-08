@@ -2,7 +2,7 @@
 
 In **PushT**, a simulated pusher moves a T-shaped block into a goal outline. We combine an adaptive controller with fine-tuning on successful retries to complete more pushes with fewer calls to Diffusion Policy.
 
-[Explore recorded runs in the interactive demo](https://qihangfeng.github.io/efficient-robotic-pushing-with-diffusion-policy/) · [Read the final report](course-deliverables/final-report/final-report.pdf)
+[Live demo](https://qihangfeng.github.io/efficient-robotic-pushing-with-diffusion-policy/) · [Final report](course-deliverables/final-report/final-report.pdf)
 
 [Getting started](#getting-started) · [Results](#results) · [How it works](#how-it-works) · [Credits](#credits)
 
@@ -30,8 +30,6 @@ $env:HF_HOME = Join-Path (Get-Location) "tmp\huggingface"
 ```
 
 The first run downloads the public checkpoint (about 1 GB). The command saves the outcome, movement count, model calls, runtime, and trace under `results/cli-evaluation-repeat/`. See the [CLI command guide](reports/cli.md) for options and examples.
-
-[See where datasets and checkpoints are stored](data/README.md).
 
 ## Results
 
