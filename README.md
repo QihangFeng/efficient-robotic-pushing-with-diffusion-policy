@@ -24,11 +24,10 @@ py -3.11 -m venv .venv-robotics
 ```powershell
 $env:HF_HUB_DISABLE_XET = "1"
 $env:HF_HOME = Join-Path (Get-Location) "data\raw\huggingface"
-.\.venv-robotics\Scripts\python.exe experiments\feasibility.py `
-  --download --seeds 0 --output results\feasibility-repeat\summary.json
+.\.venv-robotics\Scripts\python.exe -m pusht evaluate --download
 ```
 
-The first run downloads the public checkpoint (about 1 GB). The script writes `results/feasibility-repeat/summary.json` with the outcome, movement count, model calls, and runtime. Choose a new output path to keep previous results.
+The first run downloads the public checkpoint (about 1 GB). The command saves the outcome, movement count, model calls, runtime, and trace under `results/cli-evaluation-repeat/`. See the [CLI command guide](reports/cli.md) for options and examples.
 
 ## Results
 

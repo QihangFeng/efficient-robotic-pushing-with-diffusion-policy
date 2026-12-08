@@ -94,12 +94,13 @@ def evaluate_scene(model, env, scene, references):
 
 
 def summarize(rows, references):
-    controls = [attempt for scene in SCENES for attempt in references[scene]]
+    scenes = [row["scene"] for row in rows]
+    controls = [attempt for scene in scenes for attempt in references[scene]]
     stats = {label: {"attempts": len(attempts), "successes": sum(row["success"] for row in attempts),
                      **{f"mean_{key}": mean(row[key] for row in attempts) for key in METRICS}}
              for label, attempts in (("visual_sac", rows), ("diffusion_fixed8", controls))}
-    indices = sac.np.random.default_rng(BOOTSTRAP_SEED).integers(0, len(SCENES),
-                                                                size=(BOOTSTRAP_SAMPLES, len(SCENES)))
+    indices = sac.np.random.default_rng(BOOTSTRAP_SEED).integers(0, len(scenes),
+                                                                size=(BOOTSTRAP_SAMPLES, len(scenes)))
     paired = {}
     for key in METRICS:
         differences = sac.np.asarray([row[key] - mean(attempt[key] for attempt in references[row["scene"]])
@@ -113,16 +114,21 @@ def summarize(rows, references):
                                                for attempt in references[row["scene"]]]} for row in rows]}
 
 
-def run(output):
+def run(output, checkpoint_record=None, scenes=SCENES):
     deps = ROOT / "tmp" / "visual-sac-deps"
     if deps.is_dir():
         sys.path.insert(0, str(deps))
     os.environ.setdefault("MPLCONFIGDIR", str(ROOT / "tmp" / "visual-sac-matplotlib"))
     from stable_baselines3 import SAC
 
-    previous = read_json(TRAINING / "movements-100000.json")
+    if not scenes or len(set(scenes)) != len(scenes) or not set(scenes) <= set(SCENES):
+        raise ValueError("Choose distinct comparison scenes from 170–209.")
+    published = checkpoint_record is None
+    checkpoint_record = (TRAINING / "movements-100000.json" if published else checkpoint_record).resolve()
+    previous = read_json(checkpoint_record)
     checkpoint = ROOT / previous["checkpoint"]
-    assert previous["movements"] == 100_000 and previous["updates"] == 99_000
+    if published:
+        assert previous["movements"] == 100_000 and previous["updates"] == 99_000
     assert sac.fingerprint(checkpoint) == previous["checkpoint_sha256"]
     assert version("stable-baselines3") == sac.SB3_VERSION and sac.torch.cuda.is_available()
     reference_protocol = read_json(REFERENCE / "protocol.json")
@@ -131,26 +137,29 @@ def run(output):
     assert all(reference_protocol["packages"][name] == installed for name, installed in packages.items())
     references = read_reference()
     paths = [Path(__file__).resolve(), Path(sac.__file__), ROOT / "experiments" / "baseline_check.py",
-             TRAINING / "protocol.json", TRAINING / "movements-100000.json",
+             checkpoint_record.parent / "protocol.json", checkpoint_record,
              *(REFERENCE / name for name in ("protocol.json", "eval-bindings.json", "evaluation.json")), checkpoint]
-    protocol = {"scenes": SCENES, "diffusion_draw_offsets": DRAWS, "sac_attempts_per_scene": 1,
+    sha256 = {(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path).as_posix(): sac.fingerprint(path)
+              for path in paths}
+    protocol = {"scenes": scenes, "diffusion_draw_offsets": DRAWS, "sac_attempts_per_scene": 1,
                 "sac_inference": "deterministic, CUDA, frozen checkpoint", "sac_training_seed": sac.TRAIN_SEED,
+                "sac_training_movements": previous["movements"],
                 "movement_limit": sac.MAX_MOVEMENTS, "success": "true coverage > 0.95",
                 "statistics": {"unit": "paired initial scene, average both fixed-eight draws first",
                                "bootstrap_seed": BOOTSTRAP_SEED, "bootstrap_samples": BOOTSTRAP_SAMPLES},
                 "packages": {**packages, "stable-baselines3": sac.SB3_VERSION},
                 "gpu": sac.torch.cuda.get_device_name(),
-                "sha256": {path.relative_to(ROOT).as_posix(): sac.fingerprint(path) for path in paths}}
+                "sha256": sha256}
     output.mkdir(parents=True, exist_ok=False)
     sac.write_json(output / "protocol.json", protocol)
     sac.torch.set_num_threads(4)
     model = SAC.load(checkpoint, device="cuda")
     rows = []
     with sac.make_env() as env, sac.torch.inference_mode():
-        for scene in SCENES:
+        for scene in scenes:
             row = evaluate_scene(model, env, scene, references[scene])
             rows.append(row)
-            print(f"Scene {scene} ({len(rows)}/{len(SCENES)}): success={row['success']}, "
+            print(f"Scene {scene} ({len(rows)}/{len(scenes)}): success={row['success']}, "
                   f"final coverage={row['final_coverage']:.2%}", flush=True)
     trace = output / "sac-traces.json.gz"
     with gzip.open(trace, "wt", encoding="utf-8") as stream:
@@ -159,6 +168,7 @@ def run(output):
               "trace_sha256": sac.fingerprint(trace)}
     sac.write_json(output / "summary.json", result)
     print(json.dumps(result["methods"], indent=2), flush=True)
+    return result
 
 
 if __name__ == "__main__":

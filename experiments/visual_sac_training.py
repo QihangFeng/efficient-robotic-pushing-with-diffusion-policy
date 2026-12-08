@@ -55,6 +55,16 @@ def train_segments(model, guard, record, initial):
 
 
 def run(run_id):
+    pilot_sha = pilot.fingerprint(PILOT_SOURCE)
+    reference = pilot.RESULTS / "pilot" / "summary.json"
+    reference_doc = json.loads(reference.read_text(encoding="utf-8"))
+    if reference_doc["source_sha256"] != pilot_sha or not reference_doc["resource_guard_passed"]:
+        raise RuntimeError("The frozen pilot source or feasibility result does not match")
+    name = pilot.run_path(run_id).name
+    return train(RESULTS / name, MODELS / name, pilot_sha, pilot.fingerprint(reference))
+
+
+def train(output, model_dir, pilot_source_sha, pilot_summary_sha):
     # Use the same isolated dependency installation as the frozen pilot.
     deps = pilot.ROOT / "tmp" / "visual-sac-deps"
     if deps.is_dir():
@@ -64,20 +74,10 @@ def run(run_id):
     from stable_baselines3.common.callbacks import BaseCallback
 
     torch = pilot.torch
-    source_sha = pilot.fingerprint(Path(__file__))
-    pilot_sha = pilot.fingerprint(PILOT_SOURCE)
-    reference = pilot.RESULTS / "pilot" / "summary.json"
-    reference_doc = json.loads(reference.read_text(encoding="utf-8"))
-    if reference_doc["source_sha256"] != pilot_sha or not reference_doc["resource_guard_passed"]:
-        raise RuntimeError("The frozen pilot source or feasibility result does not match")
     if sb3.__version__ != pilot.SB3_VERSION or not torch.cuda.is_available():
         raise RuntimeError(f"Requires Stable-Baselines3 {pilot.SB3_VERSION} and CUDA")
-
-    # run_path validates the ID; use different roots to protect earlier results.
-    name = pilot.run_path(run_id).name
-    output, model_dir = RESULTS / name, MODELS / name
     if output.exists() or model_dir.exists():
-        raise FileExistsError(f"Run ID {name} already exists; use a new one")
+        raise FileExistsError(f"SAC training output already exists: {output} or {model_dir}")
 
     torch.set_num_threads(4)
     torch.cuda.reset_peak_memory_stats()
@@ -103,8 +103,8 @@ def run(run_id):
     output.mkdir(parents=True)
     model_dir.mkdir(parents=True)
     protocol = {
-        "source_sha256": source_sha, "frozen_pilot_source_sha256": pilot_sha,
-        "frozen_pilot_summary_sha256": pilot.fingerprint(reference),
+        "source_sha256": pilot.fingerprint(Path(__file__)), "frozen_pilot_source_sha256": pilot_source_sha,
+        "frozen_pilot_summary_sha256": pilot_summary_sha,
         "packages": {name: version(name) for name in ("stable-baselines3", "torch", "gymnasium", "gym-pusht")},
         "gpu": torch.cuda.get_device_name(), "training_seed": pilot.TRAIN_SEED,
         "training_scene_range_half_open": pilot.TRAIN_SCENE_RANGE, "development_scenes": pilot.DEV_SCENES,
@@ -167,9 +167,12 @@ def run(run_id):
                 raise RuntimeError("Nonfinite SAC model or losses")
             path = model_dir / f"movements-{current.num_timesteps:06d}.zip"
             current.save(path)
+            checkpoint = path.resolve()
+            if checkpoint.is_relative_to(pilot.ROOT):
+                checkpoint = checkpoint.relative_to(pilot.ROOT)
             result = {"movements": current.num_timesteps, "updates": current._n_updates,
                       "elapsed_before_evaluation_seconds": elapsed_before_evaluation,
-                      "checkpoint": path.relative_to(pilot.ROOT).as_posix(),
+                      "checkpoint": checkpoint.as_posix(),
                       "checkpoint_sha256": pilot.fingerprint(path), "losses": losses,
                       "mean_recent_training_return": float(pilot.np.mean([ep["r"] for ep in current.ep_info_buffer])),
                       "development": pilot.evaluate(current)}
@@ -189,6 +192,7 @@ def run(run_id):
         print(f"SAC stopped at {model.num_timesteps:,} movements: {stop}", flush=True)
         if stop == "resource_guard":
             raise RuntimeError("Resource guard stopped training; completed checkpoints were preserved")
+        return summary
 
 
 if __name__ == "__main__":

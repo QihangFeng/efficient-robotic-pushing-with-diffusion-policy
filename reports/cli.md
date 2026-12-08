@@ -1,0 +1,103 @@
+# PushT CLI guide
+
+Use `python -m pusht` from the repository root to evaluate policies, prepare recovery training data, fine-tune Diffusion Policy, and run the visual SAC comparison. Set up the Python 3.11 CUDA environment from [Getting started](../README.md#getting-started).
+
+```powershell
+$py = ".\.venv-robotics\Scripts\python.exe"
+& $py -m pusht --help
+& $py -m pusht evaluate --download
+```
+
+`evaluate --download` runs the original fixed-eight baseline on scene 0. It downloads the pinned original checkpoint if needed and writes the run to `results/cli-evaluation-repeat/`. Run any command with `--help` to see its options.
+
+## Evaluate Diffusion Policy
+
+Choose the model and execution rule independently with `evaluate`.
+
+| Configuration | Options |
+|---|---|
+| Original baseline | `--policy original --controller fixed-eight` (default) |
+| Adaptive execution | `--policy original --controller adaptive` |
+| Fine-tuning | `--policy fine-tuned --controller fixed-eight` |
+| Combined method | `--policy fine-tuned --controller adaptive` |
+
+```powershell
+& $py -m pusht evaluate --controller adaptive --scenes 2 3 --output-dir results/adaptive-repeat
+& $py -m pusht evaluate --policy fine-tuned --controller adaptive --output-dir results/combined-repeat
+```
+
+Use `ablation` to evaluate all four configurations on matched scenes and prediction seeds.
+
+```powershell
+& $py -m pusht ablation --download
+```
+
+With the defaults, `ablation` runs scenes 170–209 with prediction offsets 60000 and 70000. It saves 80 attempts per configuration. A push succeeds when true goal coverage exceeds 95% within 300 movements. The summary includes mean coverage, model calls, runtime, paired gains and losses, and confidence intervals that resample whole scenes after averaging the two draws.
+
+| Option | Meaning |
+|---|---|
+| `--model-dir DIR` | Directory containing the original configuration and weights. Defaults to `data/raw/robotics/diffusion_pusht/`. |
+| `--download` | Fetch missing files for the pinned original checkpoint. |
+| `--checkpoint FILE` | Fine-tuned `final-tail.pt` to load on top of the original model. Defaults to the local published checkpoint at `data/prepared/robotics/recovery-pilot/training/final-tail.pt`. With `evaluate`, use it with `--policy fine-tuned`. |
+| `--scenes SEED ...` | Space-separated scene seeds. `evaluate` defaults to 0. |
+| `--draw-offsets OFFSET ...` | Each prediction seed equals its scene seed plus the offset. `evaluate` defaults to 0. |
+| `--max-steps N` | Movement limit from 1 to 300. Short limits are useful for smoke checks. |
+| `--output-dir DIR` | Output path. `ablation` defaults to `results/cli-ablation-repeat/`. |
+
+Each attempt has a JSON record and compressed trajectory. Run the same command again with the same output directory to verify and reuse completed attempts. Choose a new output directory when changing settings. The [frozen checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5) preserves the exact publication records and original verification commands.
+
+## Recover failed pushes and prepare training data
+
+Collect original fixed-eight attempts on development scenes, replay the prefix of each failed attempt to a saved movement, and sample new continuations from that state.
+
+```powershell
+& $py -m pusht evaluate --scenes 2 3 4 6 7 15 16 18 --output-dir results/discovery-repeat
+& $py -m pusht recover --from-run results/discovery-repeat --branch-step 120
+& $py -m pusht prepare-data --recovery-run results/cli-recovery-repeat
+```
+
+| Option | Meaning |
+|---|---|
+| `recover --from-run DIR` | Completed Diffusion Policy evaluation with 300-movement episodes. Recovery uses failed original fixed-eight attempts. |
+| `recover --branch-step N` | Resume after movement `N`, between 1 and 284. The simulator replays the recorded prefix and restores the observation history before asking for a new plan. |
+| `recover --retries N` / `--first-seed N` | Number of continuations per failed attempt and first retry seed. Defaults are 3 and 3000. |
+| `recover --model-dir DIR` | Original checkpoint directory. Use the same configuration and weights as the baseline input. |
+| `recover --output-dir DIR` | New directory for recovery records and traces. Defaults to `results/cli-recovery-repeat/`. |
+| `prepare-data --recovery-run DIR` | Use successful retries from this recovery run. The input needs successes on at least two scenes. |
+| `prepare-data --validation-scenes SEED ...` | Hold out these whole scenes from newly recovered data. By default the highest-numbered quarter of recovered scenes, rounded down with a minimum of one, goes to validation. Scenes 170–209 are reserved for ablation. |
+| `prepare-data --expert-dir DIR` | Cache for the 80 pinned LeRobot expert episodes. The command fetches missing expert files and uses episodes 0–63 for training and 64–79 for validation. |
+| `prepare-data --output-dir DIR` | New directory for replayed RGB, pusher positions, targets, and `dataset.json`. Defaults to `data/prepared/robotics/cli-dataset/`. |
+
+Use `--published` in place of `--recovery-run` to replay the original successful retries from Git history with their published train and validation split. This requires the repository history and uses the saved actions without new policy inference.
+
+```powershell
+& $py -m pusht prepare-data --published
+```
+
+## Fine-tune and evaluate
+
+```powershell
+& $py -m pusht fine-tune --dataset data/prepared/robotics/cli-dataset/dataset.json
+$tail = "data/prepared/robotics/cli-fine-tune/checkpoint/final-tail.pt"
+& $py -m pusht ablation --checkpoint $tail --output-dir results/custom-ablation-repeat
+```
+
+`fine-tune --dataset FILE` reads a prepared manifest. `--steps N` sets the AdamW update budget, which defaults to 600. Each update uses two expert windows and two recovery windows. Only the final convolution block is trained. `--model-dir DIR` selects the original model directory and `--output-dir DIR` defaults to `data/prepared/robotics/cli-fine-tune/`. The command saves `training.json` and `checkpoint/final-tail.pt`. Restart an interrupted run with the same inputs and options to resume from its latest saved training boundary.
+
+## Run visual SAC
+
+Install the SAC packages into their isolated dependency directory once.
+
+```powershell
+& $py -m pip install --no-deps --target tmp/visual-sac-deps -r requirements-visual-sac.txt
+& $py -m pusht sac train
+& $py -m pusht sac evaluate
+```
+
+`sac train` runs the bounded research protocol with up to 100,000 movements and checkpoints at 25,000, 50,000, and 100,000. Its time, resource, and development-progress checks can stop it earlier. `--output-dir DIR` selects a new directory and defaults to `results/cli-sac-training-repeat/`. It saves checkpoint ZIPs and their JSON records.
+
+`sac evaluate` defaults to the local published 100,000-movement checkpoint. Use `--checkpoint-record FILE` to evaluate a checkpoint from a new run. It evaluates SAC once per scene and compares it with both saved fixed-eight draws for each matched scene. Use `--scenes SEED ...` for a subset of 170–209 and `--output-dir DIR` for a new destination. The default destination is `results/cli-sac-evaluation-repeat/`.
+
+```powershell
+& $py -m pusht sac evaluate --scenes 170 171 --output-dir results/sac-smoke-repeat
+```
