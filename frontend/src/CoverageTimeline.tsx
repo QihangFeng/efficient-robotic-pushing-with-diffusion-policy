@@ -33,8 +33,8 @@ export function CoverageTimeline({ runs, movement, lastMovement }: {
       <div className="timeline-header">
         <h2 id="timeline-heading">Coverage and planning events</h2>
         <ul className="legend series-legend" aria-label="Coverage series">
-          {runs.map(({ color, shortLabel }) => (
-            <li key={color} className={color}><span className="series-dot" />{shortLabel}</li>
+          {runs.map(({ color, label, shortLabel }) => (
+            <li key={label} className={color}><span className="series-dot" />{shortLabel}</li>
           ))}
         </ul>
       </div>
@@ -43,11 +43,11 @@ export function CoverageTimeline({ runs, movement, lastMovement }: {
         <svg className="coverage-chart" viewBox={`0 0 ${plotWidth} 100`} preserveAspectRatio="none" role="img" aria-label="Recorded target coverage by movement. The dashed line marks the 95 percent threshold.">
           <line className="chart-guide" x1="0" x2={plotWidth} y1="50" y2="50" />
           <line className="chart-threshold" x1="0" x2={plotWidth} y1="5" y2="5" />
-          {runs.map(({ color }, index) => <polyline key={color} className={`coverage-line ${color}`} points={lines[index]} />)}
+          {runs.map(({ color, label }, index) => <polyline key={label} className={`coverage-line ${color}`} points={lines[index]} />)}
           <line className="playhead" x1={movement} x2={movement} y1="0" y2="100" />
         </svg>
-        {runs.map(({ color, shortLabel, attempt }) => (
-          <Fragment key={color}>
+        {runs.map(({ color, label, shortLabel, attempt }) => (
+          <Fragment key={label}>
             <span className={`lane-label ${color}`}>{shortLabel}</span>
             <svg className={`event-lane ${color}`} viewBox={`0 0 ${plotWidth} ${EVENT_LANE_HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={`Planning events for ${shortLabel}`}>
               {attempt.predictionSteps.map((step) => <EventTick key={`prediction-${step}`} kind="prediction" x={step} />)}

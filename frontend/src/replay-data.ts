@@ -29,7 +29,7 @@ export type Attempt = {
 }
 
 export type ReplaySeries = {
-  color: 'baseline' | 'adaptive'
+  color: 'baseline' | 'original-adaptive' | 'fine-tuned-fixed-eight' | 'adaptive'
   label: string
   shortLabel: string
   attempt: Attempt

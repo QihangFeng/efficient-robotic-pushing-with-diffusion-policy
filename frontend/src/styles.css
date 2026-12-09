@@ -116,6 +116,8 @@ h1 {
 .attempt-browser[hidden] { display: none; }
 
 .local-attempt-browser { grid-template-columns: minmax(0, 1fr) auto; }
+.local-attempt-browser select { text-overflow: ellipsis; }
+:root:has(.local-replay) { scrollbar-gutter: stable; }
 .replay-link { display: inline-block; margin-top: .65rem; color: var(--accent-hover); }
 .replay-import-error { margin: 0; }
 
@@ -294,9 +296,18 @@ h1 {
   gap: .8rem;
 }
 
-.runs-single { grid-template-columns: minmax(0, 36rem); justify-content: center; }
+.runs[data-count='1'] { grid-template-columns: minmax(0, 36rem); justify-content: center; }
+.runs[data-count='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (min-width: 68rem) {
+  .runs[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .local-replay .runs[data-count='4'] .run-header { grid-template-rows: minmax(1.4rem, auto) 1.6rem; }
+  .runs[data-count='4'] .run-metrics dt { min-height: 2.4em; }
+}
 
 .baseline { --series: var(--original); }
+.original-adaptive { --series: #6b43a7; }
+.fine-tuned-fixed-eight { --series: #9b5317; }
 .adaptive { --series: var(--adaptive); }
 
 .run-panel {
@@ -309,6 +320,19 @@ h1 {
   border: 1px solid var(--line);
   border-radius: .55rem;
   box-shadow: var(--panel-shadow);
+}
+
+.local-replay .run-panel { container-type: inline-size; }
+
+@container (max-width: 19rem) {
+  .local-replay .run-header {
+    display: grid;
+    grid-template-rows: minmax(2.5rem, auto) 1.6rem;
+    align-items: start;
+    justify-content: start;
+  }
+
+  .local-replay .result { justify-self: start; }
 }
 
 .run-header {
@@ -539,7 +563,9 @@ h1 {
 @media (max-width: 42rem) {
   .page { width: calc(100% - 1.5rem); }
   .attempt-browser { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .local-attempt-browser .attempt-select { grid-column: 1 / -1; }
   .attempt-navigation { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+  .runs[data-count='3'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .run-panel { padding-inline: .7rem; }
   .run-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .run-movement { display: none; }
@@ -557,6 +583,7 @@ h1 {
   .step-buttons button { flex: 1; }
   .play-button { min-width: 4.75rem; }
   .runs { gap: .55rem; }
+  .local-replay .runs { grid-template-columns: minmax(0, 1fr); }
   .run-panel { padding: .7rem .55rem; gap: .65rem; }
   .run-header h2 { gap: .35rem; font-size: .95rem; }
   .case-picker button { flex: 1 1 40%; padding-inline: .6rem; }

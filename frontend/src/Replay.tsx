@@ -75,17 +75,22 @@ function RunPanel({ arena, movement, series: { attempt, color, label } }: RunPan
   )
 }
 
-export function Replay({ arena, runs, settings, onSettingsChange, suspended = false }: {
+export function Replay({ arena, runs, settings, onSettingsChange, suspended = false, replayId }: {
   arena: Arena
   runs: ReplaySeries[]
   settings: PlaybackSettings
   onSettingsChange: (settings: PlaybackSettings) => void
   suspended?: boolean
+  replayId?: number
 }) {
-  const [{ movement, targetMovement }, setPlayback] = useState<{
+  const [playback, setPlayback] = useState<{
+    replayId: number | undefined
     movement: number
     targetMovement: number | null
-  }>({ movement: 0, targetMovement: null })
+  }>({ replayId, movement: 0, targetMovement: null })
+  if (playback.replayId !== replayId) setPlayback({ replayId, movement: 0, targetMovement: null })
+
+  const { movement, targetMovement } = playback
   const { speed, stepSize } = settings
   const lastMovement = Math.max(...runs.map(({ attempt }) => attempt.frames.length)) - 1
   const finished = movement === lastMovement
@@ -98,7 +103,7 @@ export function Replay({ arena, runs, settings, onSettingsChange, suspended = fa
         const target = current.targetMovement
         if (target === null) return current
         const next = current.movement + Math.sign(target - current.movement)
-        return { movement: next, targetMovement: next === target ? null : target }
+        return { ...current, movement: next, targetMovement: next === target ? null : target }
       })
     }, 1000 / (MOVEMENTS_PER_SECOND * speed))
     return () => window.clearInterval(timer)
@@ -108,6 +113,7 @@ export function Replay({ arena, runs, settings, onSettingsChange, suspended = fa
     setPlayback((current) => {
       if (current.targetMovement !== null) return { ...current, targetMovement: null }
       return {
+        ...current,
         movement: current.movement === lastMovement ? 0 : current.movement,
         targetMovement: lastMovement,
       }
@@ -118,9 +124,9 @@ export function Replay({ arena, runs, settings, onSettingsChange, suspended = fa
     setPlayback((current) => {
       const target = Math.max(0, Math.min(lastMovement, current.movement + offset))
       if (Math.abs(offset) === 1 || target === current.movement) {
-        return { movement: target, targetMovement: null }
+        return { ...current, movement: target, targetMovement: null }
       }
-      return { movement: current.movement, targetMovement: target }
+      return { ...current, targetMovement: target }
     })
   }
 
@@ -143,7 +149,7 @@ export function Replay({ arena, runs, settings, onSettingsChange, suspended = fa
               max={lastMovement}
               value={movement}
               aria-label="Movement"
-              onChange={(event) => setPlayback({ movement: event.currentTarget.valueAsNumber, targetMovement: null })}
+              onChange={(event) => setPlayback({ replayId, movement: event.currentTarget.valueAsNumber, targetMovement: null })}
             />
           </label>
         </div>
@@ -167,8 +173,8 @@ export function Replay({ arena, runs, settings, onSettingsChange, suspended = fa
         </div>
       </div>
 
-      <div className={runs.length === 1 ? 'runs runs-single' : 'runs'}>
-        {runs.map((series) => <RunPanel key={series.color} arena={arena} movement={movement} series={series} />)}
+      <div className="runs" data-count={runs.length}>
+        {runs.map((series) => <RunPanel key={series.label} arena={arena} movement={movement} series={series} />)}
       </div>
       <ul className="legend board-legend" aria-label="Workspace legend">
         <li><span className="swatch target-swatch" />Target</li>

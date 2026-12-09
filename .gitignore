@@ -18,6 +18,7 @@ course-materials/
 # Local datasets, checkpoints, and scratch files
 /data/
 /tmp/
+**/archive/
 
 # Local third-party checkouts; not vendored
 /external/
