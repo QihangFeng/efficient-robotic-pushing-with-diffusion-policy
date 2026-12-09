@@ -22,7 +22,8 @@ course-materials/
 # Local third-party checkouts; not vendored
 /external/
 
-# Disposable reruns; keep authoritative experiment results
+# Local evaluation examples and reruns
+/results/example/
 /results/*-repeat/
 
 # Byte-compiled / optimized / DLL files

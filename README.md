@@ -2,15 +2,15 @@
 
 In **PushT**, a simulated pusher moves a T-shaped block into a goal outline. We combine an adaptive controller with fine-tuning on successful retries to complete more pushes with fewer calls to Diffusion Policy.
 
-[Live demo](https://qihangfeng.github.io/efficient-robotic-pushing-with-diffusion-policy/) · [Final report](course-deliverables/final-report/final-report.pdf)
+[Live demo](https://qihangfeng.github.io/efficient-robotic-pushing-with-diffusion-policy/) **|** [Final report](course-deliverables/final-report/final-report.pdf) **|** [Dataset](https://huggingface.co/datasets/QihangFeng/pusht-expert-and-recovery) **|** [Checkpoints](https://huggingface.co/QihangFeng/pusht-checkpoints)
 
-[Getting started](#getting-started) · [Results](#results) · [How it works](#how-it-works) · [Credits](#credits)
+[Getting started](#getting-started) **|** [Results](#results) **|** [How it works](#how-it-works) **|** [Credits](#credits)
 
 ## Getting started
 
-To run the original baseline locally, you’ll need Git, Python 3.11, and an NVIDIA GPU with CUDA support. The setup was tested on a GTX 1650 with 4 GB of VRAM and 16 GB of system RAM.
+To run PushT locally, you’ll need Git, Python 3.11, and an NVIDIA GPU with CUDA support. The setup was tested on a GTX 1650 with 4 GB of VRAM and 16 GB of system RAM.
 
-**Install the dependencies in PowerShell.**
+### 1. Create the virtual environment and install dependencies
 
 ```powershell
 git clone https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy.git
@@ -21,19 +21,68 @@ py -3.11 -m venv .venv
 
 If the Windows launcher cannot find Python 3.11, run `-m venv .venv` with the full path to your Python 3.11 executable.
 
-**Run the baseline on one starting scene.**
+### 2. Download the dataset and checkpoints
+
+Run both commands from the repository root. `--local-dir` creates the destination folders as needed.
 
 ```powershell
-$env:HF_HUB_DISABLE_XET = "1"
-$env:HF_HOME = Join-Path (Get-Location) "tmp\huggingface"
-.\.venv\Scripts\python.exe -m pusht evaluate --download
+.\.venv\Scripts\hf.exe download QihangFeng/pusht-expert-and-recovery `
+    --repo-type dataset `
+    --local-dir .\data
+
+.\.venv\Scripts\hf.exe download QihangFeng/pusht-checkpoints `
+    --repo-type model `
+    --local-dir .\data\checkpoints
 ```
 
-The first run downloads the public checkpoint (about 1 GB). The command saves the outcome, movement count, model calls, runtime, and trace under `results/cli-evaluation-repeat/`. See the [CLI command guide](reports/cli.md) for options and examples.
+```text
+data/
+├── expert/
+├── expert-and-recovery/
+└── checkpoints/
+```
+
+### 3. Run and inspect one attempt
+
+Choose the model weights with `--policy` and the execution rule with `--controller`.
+
+| Workflow | `--policy` | `--controller` |
+|---|---|---|
+| Original baseline | `original` | `fixed-eight` |
+| Adaptive controller alone | `original` | `adaptive` |
+| Fine-tuned model alone | `fine-tuned` | `fixed-eight` |
+| Combined method | `fine-tuned` | `adaptive` |
+
+This example runs the combined method.
+
+```powershell
+.\.venv\Scripts\python.exe -m pusht evaluate `
+    --policy fine-tuned `
+    --controller adaptive `
+    --scenes 5 `
+    --draw-offsets 100 `
+    --max-steps 300 `
+    --output-dir results/example
+```
+
+- `--scenes 5` selects starting scene 5. In PowerShell, use `--scenes (m..n)` for a range. For example, `--scenes (5..10)` runs scenes 5 through 10 inclusive.
+- `--draw-offsets 100` adds 100 to the scene seed, giving prediction seed 105. Change the offset for another draw on the same scene.
+- `--max-steps 300` allows up to 300 movements.
+- `--output-dir` sets where the summary and trace are saved. Use a new or empty folder if you change settings.
+
+Read the first attempt’s outcome and metrics from the summary.
+
+```powershell
+(Get-Content .\results\example\summary.json -Raw |
+    ConvertFrom-Json).records[0].trial |
+    Select-Object success, final_coverage, steps, model_queries, wall_seconds
+```
+
+See the [CLI guide](reports/cli.md) for more options.
 
 ## Results
 
-Each setup ran on the same **40 held-out starting scenes** with two prediction seeds per scene, for **80 runs per setup**. A push succeeds if the block covers more than 95% of the goal within 300 movements. The averages include failed runs, and runtime was measured across multiple sessions.
+We fine-tuned on LeRobot expert episodes 0–63 and 20 recovery trajectories from scenes 2, 3, 4, 6, and 7, validated on expert episodes 64–79 and 11 recovery trajectories from scenes 15, 16, and 18, and tested all four configurations on **40 held-out scenes** (170–209) with two prediction draws per scene, for **80 runs per configuration**. A push succeeds if the block covers more than 95% of the goal within 300 movements. The averages include failed runs, and runtime was measured across multiple sessions.
 
 | Setup | Successful pushes | Average final coverage | Average model calls | Average runtime |
 |---|---:|---:|---:|---:|
