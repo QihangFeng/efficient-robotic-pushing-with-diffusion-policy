@@ -2,7 +2,9 @@
 
 from importlib.metadata import version
 from pathlib import Path
+from shutil import copyfile
 from statistics import mean
+from tempfile import TemporaryDirectory
 
 from .artifacts import (
     PUBLISHED_TAIL, bind_run, locked_run, read_json, sha256, write_json,
@@ -18,6 +20,17 @@ ABLATION_SCENES = tuple(range(170, 210))
 ABLATION_DRAWS = (60000, 70000)
 METRICS = ("success", "final_coverage", "model_queries", "wall_seconds")
 PAIRED_CONDITIONS = ((1, 0), (2, 0), (3, 0), (3, 1), (3, 2))
+# These CLI revisions use the same evaluation procedure with different reuse or progress messages.
+LEGACY_EVALUATOR_HASHES = {
+    "cb5a6c91b10f4e105b103f345b944a55a640c0dbe6217f3d95b7b9de1c8e3bfb",
+    "05268d950c05e2d31728eabf4115614707c8d2efa30f31708e36d473890d8593",
+    "0ebfc5215e9c99e670a658f913163d1fb768697e2a2312d9a04fd918dcd51921",
+}
+# Only these two rollout revisions differ in progress text and its label argument.
+LOGGING_ROLLOUT_HASHES = (
+    "ae1b49771b5a05c0d155540ffeee114de03f13381a86ced2c203421b12747511",
+    "2a9670c3bb828e73486fdc177d1b17374aac33d3ac2eaa1e4044dea80c6d3c6f",
+)
 
 
 def schedule(scenes, draws, conditions):
@@ -103,7 +116,66 @@ def summarize(records):
     } for condition, trials in groups.items()}
 
 
-def run(output, model_dir, download, checkpoint, scenes, draws, max_steps, conditions):
+def same_rollout_sources(saved, current):
+    if saved == current:
+        return True
+    return (
+        isinstance(saved, dict)
+        and saved.get("rollout.py") in LOGGING_ROLLOUT_HASHES
+        and current.get("rollout.py") in LOGGING_ROLLOUT_HASHES
+        and {**saved, "rollout.py": current["rollout.py"]} == current
+    )
+
+
+def reusable_attempts(source, protocol):
+    saved = read_json(source / "protocol.json")
+    if saved.get("kind") != protocol["kind"] or not isinstance(saved.get("schedule"), list):
+        raise ValueError(f"Choose a Diffusion Policy evaluation folder for --reuse-from: {source}")
+    shared_fields = ("model", "max_steps", "success", "packages")
+    if (any(saved.get(field) != protocol[field] for field in shared_fields)
+            or not same_rollout_sources(saved.get("sources"), protocol["sources"])):
+        return []
+    same_tail = saved.get("fine_tuned_sha256") == protocol["fine_tuned_sha256"]
+    return [item for item in protocol["schedule"] if item in saved["schedule"]
+            and (item["policy"] == "original" or same_tail)]
+
+
+def reuse_attempt(rollout, source_dir, sidecar, item, max_steps):
+    source_record = source_dir / sidecar.name
+    if not source_record.is_file():
+        return None
+    method = CONTROLLERS[item["controller"]]
+    scene, draw = item["scene"], item["draw"]
+    try:
+        trial = read_json(source_record)
+        if (trial["scene"], trial["draw"], trial["method"]) != (scene, draw, method):
+            raise ValueError("Attempt identity differs.")
+        rollout.verify_trial(trial, source_dir, [scene], [draw], max_steps)
+    except (AssertionError, KeyError, ValueError) as error:
+        raise ValueError(f"Could not verify the saved attempt: {source_record}") from error
+
+    trace = sidecar.with_suffix(".trace.json.gz")
+    sidecar.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".reuse-", dir=sidecar.parent) as temp:
+        staged_trace = Path(temp) / "trace"
+        staged_record = Path(temp) / "record"
+        copyfile(source_record.with_suffix(".trace.json.gz"), staged_trace)
+        if sha256(staged_trace) != trial["trace_sha256"]:
+            raise ValueError(f"The trace changed while copying the saved attempt: {source_record}")
+        write_json(staged_record, trial)
+        if trace.exists():
+            # A retry can finish an import interrupted after publishing its verified trace.
+            if sha256(trace) != trial["trace_sha256"]:
+                raise ValueError(f"The existing trace differs from the saved attempt: {trace}")
+        else:
+            staged_trace.replace(trace)
+        staged_record.replace(sidecar)
+    return trial
+
+
+def run(output, model_dir, download, checkpoint, scenes, draws, max_steps, conditions, *, reuse_from=None):
+    if reuse_from is not None and reuse_from.resolve() == output.resolve():
+        raise ValueError("Use different folders for --reuse-from and --output-dir.")
     from .diffusion import rollout
     from .diffusion import training as weights
 
@@ -121,13 +193,29 @@ def run(output, model_dir, download, checkpoint, scenes, draws, max_steps, condi
     records, starting_states = [], {}
     policy = original = fine_tuned = active = None
     with locked_run(output):
+        available = reusable_attempts(reuse_from, protocol) if reuse_from is not None else ()
+        saved_protocol = output / "protocol.json"
+        if saved_protocol.is_file():
+            saved = read_json(saved_protocol)
+            saved_hash = saved.get("cli_sha256")
+            if saved_hash in LEGACY_EVALUATOR_HASHES:
+                protocol["cli_sha256"] = saved_hash
+                if same_rollout_sources(saved.get("sources"), protocol["sources"]):
+                    protocol["sources"] = saved["sources"]
         bind_run(output, protocol)
         for item in plan:
             scene, draw = item["scene"], item["draw"]
             method = CONTROLLERS[item["controller"]]
+            label = "baseline" if item["policy"] == "original" else item["policy"]
+            configuration = f"{label}-{item['controller']}"
             directory = output / item["directory"]
             sidecar = directory / (rollout.stem(scene, draw, method) + ".json")
-            if not sidecar.exists():
+            trial = None
+            if item in available and not sidecar.exists():
+                trial = reuse_attempt(rollout, reuse_from / item["directory"], sidecar, item, max_steps)
+                if trial is not None:
+                    print(f"Reused {configuration}, scene {scene}, draw {draw} from {reuse_from}", flush=True)
+            if trial is None and not sidecar.exists():
                 if policy is None:
                     if not rollout.torch.cuda.is_available():
                         raise ValueError("Diffusion Policy evaluation requires CUDA.")
@@ -140,13 +228,16 @@ def run(output, model_dir, download, checkpoint, scenes, draws, max_steps, condi
                 if item["policy"] != active:
                     weights.load_tail(policy, fine_tuned if item["policy"] == "fine-tuned" else original)
                     active = item["policy"]
-            trial = rollout.collect(policy, scene, draw, method, directory, max_steps)
+            if trial is None:
+                trial = rollout.collect(policy, scene, draw, method, directory, max_steps, policy_label=label)
             initial = starting_states.setdefault(scene, trial["initial"])
             if not rollout.adaptive.states_match(initial, trial["initial"]):
                 raise ValueError(f"Initial simulator state differs for scene {scene}.")
             records.append({**item, "trial": trial})
-            print(f"{item['directory']}, scene {scene}, draw {draw}: "
-                  f"{trial['final_coverage']:.2%}, {trial['model_queries']} calls", flush=True)
+            message = (f"{configuration}, scene {scene}, draw {draw}: "
+                       f"{trial['final_coverage']:.2%}, {trial['model_queries']} calls")
+            divider = "=" * len(message)
+            print(divider, message, divider, sep="\n", flush=True)
         summary = {"complete": True, "methods": summarize(records), "records": records}
         if conditions == CONDITIONS:
             summary["comparisons"] = compare(records, scenes, draws)

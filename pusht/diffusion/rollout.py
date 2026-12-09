@@ -144,7 +144,8 @@ def prepare(output):
     return document
 
 
-def evaluate_episode(policy, scene, draw, method, directory, max_steps=300):
+def evaluate_episode(policy, scene, draw, method, directory, max_steps=300, *, policy_label=None):
+    progress_label = f"{policy_label}, {method}" if policy_label else method
     configure(policy, method)
     assert policy.diffusion.num_inference_steps == 100
     np.random.seed(prediction_seed(scene, draw))
@@ -203,7 +204,8 @@ def evaluate_episode(policy, scene, draw, method, directory, max_steps=300):
                 row["pending_after"] = len(policy._queues["action"])
                 rows.append(row)
                 if step % 80 == 0:
-                    print(f"Running {method}, scene {scene}, draw {draw}: movement {step}, calls {len(prediction_seconds)}", flush=True)
+                    print(f"Running {progress_label}, scene {scene}, draw {draw}: "
+                          f"movement {step}, calls {len(prediction_seconds)}", flush=True)
                 if terminated or truncated:
                     break
         torch.cuda.synchronize()
@@ -294,14 +296,14 @@ def verify_trial(trial, directory, allowed_scenes=SCENES, allowed_draws=DRAWS, m
     return trace
 
 
-def collect(policy, scene, draw, method, directory, max_steps=300):
+def collect(policy, scene, draw, method, directory, max_steps=300, *, policy_label=None):
     sidecar = directory / (stem(scene, draw, method) + ".json")
     if sidecar.exists():
         result = base.read_json(sidecar)
     else:
         assert not (directory / (stem(scene, draw, method) + ".trace.json.gz")).exists(), "Inspect orphan trace; do not overwrite."
         assert not sidecar.with_suffix(".json.tmp").exists(), "Inspect partial sidecar; do not overwrite."
-        result = evaluate_episode(policy, scene, draw, method, directory, max_steps)
+        result = evaluate_episode(policy, scene, draw, method, directory, max_steps, policy_label=policy_label)
     assert (result["scene"], result["draw"], result["method"]) == (scene, draw, method)
     verify_trial(result, directory, [scene], [draw], max_steps)
     return result

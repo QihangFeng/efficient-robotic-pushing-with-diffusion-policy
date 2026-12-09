@@ -8,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from pusht.__main__ import main, make_parser
-from pusht.artifacts import bind_run, locked_run, write_json
+from pusht import evaluation
+from pusht.artifacts import bind_run, locked_run, read_json, sha256, write_json
 from pusht.dataset import recovery_sources
 from pusht.evaluation import ABLATION_DRAWS, ABLATION_SCENES, CONDITIONS, schedule
 
@@ -35,6 +36,11 @@ class CLIOptionsTest(unittest.TestCase):
         self.assertEqual(len(items), 320)
         self.assertEqual(actual, expected)
 
+    def test_ablation_passes_the_reuse_folder_to_the_evaluator(self):
+        with patch("pusht.evaluation.run", return_value={}) as run, redirect_stdout(io.StringIO()):
+            main(["ablation", "--reuse-from", "results/example"])
+        self.assertEqual(run.call_args.kwargs["reuse_from"], Path("results/example"))
+
 
 class RunArtifactsTest(unittest.TestCase):
     def test_lock_and_protocol_protect_an_existing_run(self):
@@ -49,6 +55,77 @@ class RunArtifactsTest(unittest.TestCase):
                 bind_run(output, {"scenes": [2, 3]})
                 with self.assertRaisesRegex(ValueError, "different options"):
                     bind_run(output, {"scenes": [4, 5]})
+
+    def test_ablation_reuses_the_combined_attempt_and_collects_the_missing_three(self):
+        from pusht.diffusion import rollout
+
+        collected = []
+
+        def collect(policy, scene, draw, method, directory, max_steps, *, policy_label):
+            sidecar = directory / (rollout.stem(scene, draw, method) + ".json")
+            if sidecar.exists():
+                return read_json(sidecar)
+            collected.append((directory.name, policy_label, method))
+            directory.mkdir(parents=True)
+            trace = sidecar.with_suffix(".trace.json.gz")
+            trace.write_bytes(b"saved trace")
+            trial = {"scene": scene, "draw": draw, "method": method, "initial": {"coverage": 0.0},
+                     "trace_sha256": sha256(trace), "success": False, "final_coverage": .2,
+                     "model_queries": 1, "wall_seconds": 2.0}
+            write_json(sidecar, trial)
+            return trial
+
+        combined = CONDITIONS[-1:]
+        with (
+            TemporaryDirectory() as name,
+            patch.object(evaluation, "model_files", return_value={"weights_sha256": "original"}),
+            patch.object(evaluation, "checkpoint_digest", return_value="fine-tuned"),
+            patch.object(evaluation, "version", return_value="test"),
+            patch.object(rollout, "collect", side_effect=collect),
+            patch.object(rollout, "verify_trial") as verify,
+            patch.object(rollout.adaptive, "load_policy", return_value=(object(), None)),
+            patch.object(rollout.adaptive, "states_match", return_value=True),
+            patch.object(rollout.torch.cuda, "is_available", return_value=True),
+            patch.object(rollout.torch, "set_num_threads"),
+            patch("pusht.diffusion.training.tail_state"),
+            patch("pusht.diffusion.training.read_tail"),
+            patch("pusht.diffusion.training.load_tail"),
+            redirect_stdout(io.StringIO()) as log,
+        ):
+            root = Path(name)
+            source, output = root / "example", root / "ablation-example"
+            options = (root, False, root / "final-tail.pt", [5], [100], 300)
+            evaluation.run(source, *options, combined)
+            source_record = next((source / "fine-tuned-adaptive").glob("*.json"))
+            source_bytes = source_record.read_bytes()
+            legacy = read_json(source / "protocol.json")
+            legacy["cli_sha256"] = next(iter(evaluation.LEGACY_EVALUATOR_HASHES))
+            legacy["sources"]["rollout.py"] = evaluation.LOGGING_ROLLOUT_HASHES[0]
+            write_json(source / "protocol.json", legacy)
+
+            collected.clear()
+            evaluation.run(source, *options, combined)
+            self.assertEqual(collected, [])
+            with self.assertRaisesRegex(ValueError, "different options"):
+                evaluation.run(source, *options, CONDITIONS)
+
+            evaluation.run(output, *options, CONDITIONS, reuse_from=source)
+            self.assertEqual(collected, [
+                ("original-fixed-eight", "baseline", "fixed8"),
+                ("original-adaptive", "baseline", "adaptive12"),
+                ("fine-tuned-fixed-eight", "fine-tuned", "fixed8"),
+            ])
+            message = "baseline-fixed-eight, scene 5, draw 100: 20.00%, 1 calls"
+            divider = "=" * len(message)
+            self.assertIn(f"{divider}\n{message}\n{divider}\n", log.getvalue())
+            verify.assert_called_once_with(read_json(source_record), source_record.parent, [5], [100], 300)
+            self.assertEqual(len(read_json(output / "summary.json")["records"]), 4)
+            self.assertEqual((output / source_record.relative_to(source)).read_bytes(), source_bytes)
+            self.assertEqual(source_record.read_bytes(), source_bytes)
+
+            collected.clear()
+            evaluation.run(output, *options, CONDITIONS)
+            self.assertEqual(collected, [])
 
 
 class RecoveryDatasetTest(unittest.TestCase):

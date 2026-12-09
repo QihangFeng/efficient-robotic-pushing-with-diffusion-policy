@@ -118,7 +118,6 @@ h1 {
 .local-attempt-browser { grid-template-columns: minmax(0, 1fr) auto; }
 .replay-link { display: inline-block; margin-top: .65rem; color: var(--accent-hover); }
 .replay-import-error { margin: 0; }
-.replay-export { justify-content: flex-end; margin-bottom: .75rem; }
 
 .attempt-select {
   position: relative;

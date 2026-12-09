@@ -1,6 +1,5 @@
 import type { Decision, Frame, ReplaySeries } from './replay-data'
 
-const FORMAT = 'pusht-replay-v1'
 const TRACE_SUFFIX = '.trace.json.gz'
 const attemptName = /^scene-(\d+)-draw-(\d+)-(fixed8|adaptive12)$/
 const folderLabels = new Map([
@@ -16,12 +15,7 @@ type AttemptId = { scene: number; draw: number; method: string }
 export type ImportedAttempt = {
   id: string
   label: string
-  load: () => Promise<LocalReplay>
-}
-
-type LocalReplay = {
-  series: ReplaySeries
-  save: () => void
+  load: () => Promise<ReplaySeries>
 }
 
 function object(value: unknown, label: string): JsonRecord {
@@ -49,14 +43,6 @@ function frame(value: unknown): Frame {
   }
 }
 
-function identity(record: JsonRecord): AttemptId {
-  const { scene, draw, method } = record
-  if (!Number.isSafeInteger(scene) || !Number.isSafeInteger(draw) || (method !== 'fixed8' && method !== 'adaptive12')) {
-    throw new Error('Invalid scene, draw, or controller in the attempt record.')
-  }
-  return { scene: scene as number, draw: draw as number, method }
-}
-
 function sameAttempt(record: JsonRecord, { scene, draw, method }: AttemptId) {
   return record.scene === scene && record.draw === draw && record.method === method
 }
@@ -65,8 +51,7 @@ function attemptTitle({ scene, draw }: AttemptId, label: string) {
   return `Scene ${scene} · Draw ${draw} · ${label}`
 }
 
-function makeReplay(record: JsonRecord, trace: JsonRecord, label: string): LocalReplay {
-  const id = identity(record)
+function makeReplay(record: JsonRecord, trace: JsonRecord, id: AttemptId, label: string): ReplaySeries {
   if (!sameAttempt(trace, id) || !Array.isArray(trace.steps) || trace.steps.length !== record.steps || typeof record.success !== 'boolean') {
     throw new Error('The trace and attempt record do not match.')
   }
@@ -95,18 +80,7 @@ function makeReplay(record: JsonRecord, trace: JsonRecord, label: string): Local
   })
   const color = id.method === 'fixed8' ? 'baseline' : 'adaptive'
 
-  return {
-    series: { color, label, shortLabel: label, attempt: { success: record.success, frames, predictionSteps, decisions } },
-    save() {
-      const contents = JSON.stringify({ format: FORMAT, label, record, trace })
-      const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `scene-${id.scene}-draw-${id.draw}-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.replay.json`
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    },
-  }
+  return { color, label, shortLabel: label, attempt: { success: record.success, frames, predictionSteps, decisions } }
 }
 
 async function readPair(metricsFile: File, traceFile: File, id: AttemptId, label: string) {
@@ -117,20 +91,10 @@ async function readPair(metricsFile: File, traceFile: File, id: AttemptId, label
   const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
   if (hash !== record.trace_sha256) throw new Error(`The trace does not match ${metricsFile.name}.`)
   const decoded = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return makeReplay(record, object(await new Response(decoded).json(), 'trace'), label)
+  return makeReplay(record, object(await new Response(decoded).json(), 'trace'), id, label)
 }
 
-async function readExport(file: File): Promise<ImportedAttempt> {
-  const { format, label, record, trace } = object(JSON.parse(await file.text()), 'replay file')
-  if (format !== FORMAT || typeof label !== 'string' || !label.trim()) throw new Error('Unrecognized replay file.')
-  const metrics = object(record, 'attempt record')
-  const replay = makeReplay(metrics, object(trace, 'trace'), label)
-  return { id: file.name, label: attemptTitle(identity(metrics), label), load: async () => replay }
-}
-
-export async function importAttempts(files: File[]): Promise<ImportedAttempt[]> {
-  if (files.length === 1 && files[0].name.endsWith('.replay.json')) return [await readExport(files[0])]
-
+export function importAttempts(files: File[]): ImportedAttempt[] {
   const paths = new Map(files.map((file) => [file.webkitRelativePath || file.name, file]))
   const attempts = []
   for (const [path, trace] of paths) {
@@ -145,7 +109,7 @@ export async function importAttempts(files: File[]): Promise<ImportedAttempt[]> 
     const label = folderLabels.get(folder) ?? (method === 'fixed8' ? 'Fixed-eight' : 'Adaptive 8/12')
     attempts.push({ id, path: stem, label, load: () => readPair(metrics, trace, id, label) })
   }
-  if (!attempts.length) throw new Error('No saved attempts found. Choose an evaluation folder, a matching attempt JSON and trace, or an exported replay.')
+  if (!attempts.length) throw new Error('No saved attempts found. Choose a folder created by evaluate or ablation.')
 
   return attempts
     .sort((a, b) => a.id.scene - b.id.scene || a.id.draw - b.id.draw || a.label.localeCompare(b.label))

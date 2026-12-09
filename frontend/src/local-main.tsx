@@ -34,37 +34,30 @@ function SelectedReplay({ attempt, settings, onSettingsChange }: {
   if (!replay) return <div className="replay-status" role="status"><p>Loading {attempt.label}…</p></div>
   return (
     <div className="replay-stage">
-      <div className="attempt-buttons replay-export">
-        <button type="button" onClick={replay.save}>Export replay</button>
-      </div>
-      <Replay arena={arena as Arena} runs={[replay.series]} settings={settings} onSettingsChange={onSettingsChange} />
+      <Replay arena={arena as Arena} runs={[replay]} settings={settings} onSettingsChange={onSettingsChange} />
     </div>
   )
 }
 
 function App() {
   const folderInput = useRef<HTMLInputElement>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
-  const request = useRef(0)
   const [{ attempts, importId }, setImport] = useState({ attempts: [] as ImportedAttempt[], importId: 0 })
   const [selected, setSelected] = useState(0)
   const [error, setError] = useState('')
   const [settings, setSettings] = useState<PlaybackSettings>({ speed: 1, stepSize: 1 })
   const attempt = attempts[selected]
 
-  async function open(input: HTMLInputElement) {
+  function open(input: HTMLInputElement) {
     const files = Array.from(input.files ?? [])
     input.value = ''
     if (!files.length) return
-    const importId = ++request.current
     setError('')
     try {
-      const result = await importAttempts(files)
-      if (importId !== request.current) return
+      const result = importAttempts(files)
       setSelected(0)
-      setImport({ attempts: result, importId })
+      setImport((previous) => ({ attempts: result, importId: previous.importId + 1 }))
     } catch (failure) {
-      if (importId === request.current) setError(errorMessage(failure))
+      setError(errorMessage(failure))
     }
   }
 
@@ -75,11 +68,9 @@ function App() {
           <h1>Local PushT replay</h1>
           <p>Browse saved attempts and replay them in your browser.</p>
         </header>
-        <div className="case-picker" role="group" aria-label="Import options">
+        <div className="case-picker">
           <button type="button" onClick={() => folderInput.current?.click()}><strong>Import from local</strong></button>
-          <button type="button" onClick={() => fileInput.current?.click()}><strong>Open files</strong></button>
-          <input type="file" ref={folderInput} hidden webkitdirectory="" onChange={(event) => void open(event.currentTarget)} />
-          <input type="file" ref={fileInput} hidden multiple accept=".json,.gz" onChange={(event) => void open(event.currentTarget)} />
+          <input type="file" ref={folderInput} hidden webkitdirectory="" onChange={(event) => open(event.currentTarget)} />
         </div>
         {error && <p className="replay-import-error" role="alert">{error}</p>}
         {attempt && (
@@ -102,7 +93,7 @@ function App() {
       </div>
       {attempt
         ? <SelectedReplay key={`${importId}:${attempt.id}`} attempt={attempt} settings={settings} onSettingsChange={setSettings} />
-        : <div className="replay-status"><p>Choose an evaluation folder such as <code>results/example/</code>, an attempt JSON and its trace, or an exported replay.</p></div>}
+        : <div className="replay-status"><p>Choose an evaluation folder such as <code>results/example/</code>.</p></div>}
     </main>
   )
 }

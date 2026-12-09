@@ -44,9 +44,22 @@ With the defaults, `ablation` runs scenes 170–209 with prediction offsets 6000
 | `--scenes SEED ...` | Space-separated scene seeds. `evaluate` defaults to 0. |
 | `--draw-offsets OFFSET ...` | Each prediction seed equals its scene seed plus the offset. `evaluate` defaults to 0. |
 | `--max-steps N` | Movement limit from 1 to 300. Short limits are useful for smoke checks. |
+| `--reuse-from DIR` | Read compatible completed attempts from an earlier `evaluate` or `ablation` output folder. |
 | `--output-dir DIR` | Output path. `ablation` defaults to `results/cli-ablation-repeat/`. |
 
 Each attempt has a JSON record and compressed trajectory. Run the same command again with the same output directory to verify and reuse completed attempts. Choose a new output directory when changing settings. The [frozen checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5) preserves the exact publication records and original verification commands.
+
+To reuse the README's combined attempt for an ablation, point `--reuse-from` at its folder and give the ablation a separate output folder.
+
+```powershell
+.\.venv\Scripts\python.exe -m pusht ablation `
+    --scenes 5 `
+    --draw-offsets 100 `
+    --reuse-from results/example `
+    --output-dir results/ablation-example
+```
+
+PushT checks the saved attempt and its model, controller, scene, draw offset, movement limit, and software versions. It copies verified matches to the output folder and runs the missing configurations. Reused attempts keep their recorded runtimes.
 
 ## Replay saved attempts
 
@@ -57,9 +70,7 @@ npm --prefix frontend ci
 .\.venv\Scripts\python.exe -m pusht --replay
 ```
 
-- **Import from local** opens an output folder from `evaluate` or `ablation`. Pick an attempt by scene, draw offset, and configuration.
-- **Open files** opens a matching attempt `.json` and `.trace.json.gz` pair or a saved `.replay.json` file.
-- **Export replay** downloads the selected attempt as a `.replay.json` file. Open it later with **Open files**.
+Choose **Import from local** and select an output folder from `evaluate` or `ablation`. Pick an attempt by scene, draw offset, and configuration.
 
 The browser reads the selected files locally. Press Ctrl+C in the terminal to stop the viewer.
 

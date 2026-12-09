@@ -23,7 +23,7 @@ course-materials/
 /external/
 
 # Local evaluation examples and reruns
-/results/example/
+*example/
 /results/*-repeat/
 
 # Byte-compiled / optimized / DLL files

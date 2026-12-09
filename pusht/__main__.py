@@ -47,6 +47,8 @@ def evaluation_options(parser, scenes, draws, destination):
                         help="prediction seed offsets (default: %(default)s)", metavar="OFFSET")
     parser.add_argument("--max-steps", type=positive, default=300,
                         help="movement limit per episode (default: %(default)s)")
+    parser.add_argument("--reuse-from", type=Path, metavar="DIR",
+                        help="reuse compatible completed attempts from an earlier evaluation folder")
     output_option(parser, destination)
 
 
@@ -64,7 +66,7 @@ def evaluate(args):
     if max(args.scenes) + max(args.draw_offsets) >= 2**32:
         raise ValueError("Scene seed plus draw offset must fit in an unsigned 32-bit integer.")
     return evaluation.run(args.output_dir, args.model_dir, args.download, args.checkpoint or PUBLISHED_TAIL,
-                          args.scenes, args.draw_offsets, args.max_steps, conditions)
+                          args.scenes, args.draw_offsets, args.max_steps, conditions, reuse_from=args.reuse_from)
 
 
 def recover(args):
