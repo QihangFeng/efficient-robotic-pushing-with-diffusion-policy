@@ -1,6 +1,6 @@
 """Regression checks for the unified PushT entry point."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -40,6 +40,23 @@ class CLIOptionsTest(unittest.TestCase):
         with patch("pusht.evaluation.run", return_value={}) as run, redirect_stdout(io.StringIO()):
             main(["ablation", "--reuse-from", "results/example"])
         self.assertEqual(run.call_args.kwargs["reuse_from"], Path("results/example"))
+
+    def test_recover_passes_per_attempt_plan_and_matching_weights(self):
+        with patch("pusht.recovery.run", return_value={}) as run, redirect_stdout(io.StringIO()):
+            main(["recover", "--from-run", "results/fine-tuned-only", "--policy", "fine-tuned",
+                  "--branch-plan", "branches.json", "--checkpoint", "tail.pt"])
+        self.assertIsNone(run.call_args.args[3])
+        self.assertEqual(run.call_args.kwargs, {"policy": "fine-tuned", "checkpoint": Path("tail.pt"),
+                                                "branch_plan": Path("branches.json")})
+
+    def test_prepare_data_requires_and_passes_explicit_holdout_scenes(self):
+        with redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit) as rejected:
+            make_parser().parse_args(["prepare-data", "--published"])
+        self.assertEqual(rejected.exception.code, 2)
+        self.assertIn("--holdout-scenes", errors.getvalue())
+        with patch("pusht.dataset.run", return_value={}) as run, redirect_stdout(io.StringIO()):
+            main(["prepare-data", "--published", "--holdout-scenes", "600", "601"])
+        self.assertEqual(run.call_args.kwargs["holdout_scenes"], [600, 601])
 
 
 class RunArtifactsTest(unittest.TestCase):
@@ -135,7 +152,7 @@ class RecoveryDatasetTest(unittest.TestCase):
             attempts = [{"scene": scene, "success": success, "total_actions": 20}
                         for scene, success in ((2, True), (2, True), (4, True), (7, False))]
             write_json(root / "recoveries.json", {"complete": True, "attempts": attempts})
-            rows = recovery_sources(root, None)
+            rows = recovery_sources(root, None, holdout_scenes=ABLATION_SCENES)
             self.assertEqual([(row[1], row[2]) for row in rows],
                              [("train", 2), ("train", 2), ("validation", 4)])
 
@@ -145,7 +162,19 @@ class RecoveryDatasetTest(unittest.TestCase):
             attempts = [{"scene": scene, "success": True} for scene in (2, 170)]
             write_json(root / "recoveries.json", {"complete": True, "attempts": attempts})
             with self.assertRaisesRegex(ValueError, "held out"):
-                recovery_sources(root, None)
+                recovery_sources(root, None, holdout_scenes=ABLATION_SCENES)
+
+    def test_training_only_can_use_earlier_ablation_with_explicit_new_holdout(self):
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            attempts = [{"scene": scene, "success": True, "total_actions": 20} for scene in (172, 174)]
+            write_json(root / "recoveries.json", {"complete": True, "attempts": attempts})
+            rows = recovery_sources(root, None, train_only=True, holdout_scenes=range(600, 640))
+            self.assertEqual([(row[1], row[2]) for row in rows], [("train", 172), ("train", 174)])
+            attempts.append({"scene": 600, "success": True, "total_actions": 20})
+            write_json(root / "recoveries.json", {"complete": True, "attempts": attempts})
+            with self.assertRaisesRegex(ValueError, "held out.*600"):
+                recovery_sources(root, None, train_only=True, holdout_scenes=range(600, 640))
 
 
 if __name__ == "__main__":

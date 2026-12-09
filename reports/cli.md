@@ -81,26 +81,67 @@ Collect original fixed-eight attempts on development scenes, replay the prefix o
 ```powershell
 & $py -m pusht evaluate --scenes 2 3 4 6 7 15 16 18 --output-dir results/discovery-repeat
 & $py -m pusht recover --from-run results/discovery-repeat --branch-step 120
-& $py -m pusht prepare-data --recovery-run results/cli-recovery-repeat
+& $py -m pusht prepare-data `
+    --recovery-run results/cli-recovery-repeat `
+    --holdout-scenes (170..209)
 ```
 
 | Option | Meaning |
 |---|---|
-| `recover --from-run DIR` | Completed Diffusion Policy evaluation with 300-movement episodes. Recovery uses failed original fixed-eight attempts. |
-| `recover --branch-step N` | Resume after movement `N`, between 1 and 284. The simulator replays the recorded prefix and restores the observation history before asking for a new plan. |
+| `recover --from-run DIR` | Completed 300-movement Diffusion Policy evaluation, or the published `results/fine-tuned-only/` folder. |
+| `recover --policy` / `--checkpoint FILE` | Use the saved attempt's weights for retries. The default policy is `original`. For `fine-tuned`, the default is the published final layer. |
+| `recover --branch-step N` | Resume every failed attempt after movement `N`, between 1 and 284. Each attempt restores its own state and observation history. |
+| `recover --branch-plan FILE` | Select failed attempts and give each one its own `branch_step` in a JSON list. Use each scene and draw pair once. |
 | `recover --retries N` / `--first-seed N` | Number of continuations per failed attempt and first retry seed. Defaults are 3 and 3000. |
 | `recover --model-dir DIR` | Original checkpoint directory. Use the same configuration and weights as the baseline input. |
 | `recover --output-dir DIR` | New directory for recovery records and traces. Defaults to `results/cli-recovery-repeat/`. |
-| `prepare-data --recovery-run DIR` | Use successful retries from this recovery run. The input needs successes on at least two scenes. |
-| `prepare-data --validation-scenes SEED ...` | Hold out these whole scenes from newly recovered data. By default the highest-numbered quarter of recovered scenes, rounded down with a minimum of one, goes to validation. Scenes 170–209 are reserved for ablation. |
+| `prepare-data --recovery-run DIR` | Include successful retries from this recovery run. Combine with `--published` to keep the existing recovery data. |
+| `prepare-data --validation-scenes SEED ...` | Use these whole scenes for validation. By default the highest-numbered quarter of newly recovered scenes, rounded down with a minimum of one, goes to validation. |
+| `prepare-data --train-only` | Include the existing training split and put every new successful retry in training. `fine-tune` skips validation when it reads this manifest. |
+| `prepare-data --holdout-scenes SEED ...` | Required. List the evaluation scenes to exclude from the dataset. |
 | `prepare-data --expert-dir DIR` | Defaults to `data/expert/hf-v2-a16737f/`. The command fetches missing expert files and uses episodes 0–63 for training and 64–79 for validation. |
 | `prepare-data --output-dir DIR` | New directory for replayed RGB, pusher positions, targets, and `dataset.json`. Defaults to `data/expert-and-recovery/cli-dataset/`. |
 
-Use `--published` in place of `--recovery-run` to replay the original successful retries from Git history with their published train and validation split. This requires the repository history and uses the saved actions without new policy inference.
+Use `--published` by itself to rebuild the original recovery dataset from Git history with its published split.
 
 ```powershell
-& $py -m pusht prepare-data --published
+& $py -m pusht prepare-data `
+    --published `
+    --holdout-scenes (170..209)
 ```
+
+### Collect from the earlier ablation and train without validation
+
+Save a branch plan as `recovery-branches.json`. Each branch step is the last recorded movement before the retry.
+
+```json
+[
+  { "scene": 172, "draw": 60000, "branch_step": 160 },
+  { "scene": 174, "draw": 70000, "branch_step": 200 }
+]
+```
+
+```powershell
+python -m pusht recover `
+    --from-run results/fine-tuned-only `
+    --policy fine-tuned `
+    --branch-plan recovery-branches.json `
+    --output-dir results/expanded-recovery-repeat
+
+python -m pusht prepare-data `
+    --published `
+    --recovery-run results/expanded-recovery-repeat `
+    --train-only `
+    --holdout-scenes (600..639) `
+    --output-dir data/expert-and-recovery/expanded-training
+
+python -m pusht fine-tune `
+    --dataset data/expert-and-recovery/expanded-training/dataset.json `
+    --steps 600 `
+    --output-dir data/checkpoints/diffusion-policy/expanded-recovery
+```
+
+This uses the earlier ablation as recovery development data and keeps scenes 600–639 for evaluation. Dataset preparation keeps the original training split and adds the successful retries. Fine-tuning starts from the original model and saves the final layer after 600 updates.
 
 ## Fine-tune and evaluate
 

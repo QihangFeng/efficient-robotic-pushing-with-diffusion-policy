@@ -302,10 +302,12 @@ class ResumeAndLoopTest(unittest.TestCase):
             self.assertEqual(result["final_head"], resumed["final_head"])
 
 
-def prepared_fixture(root):
+def prepared_fixture(root, train_only=False):
     episodes, windows = [], []
     for index, (group, split) in enumerate((('expert', 'train'), ('expert', 'validation'),
                                             ('recovery', 'train'), ('recovery', 'validation'))):
+        if train_only and split == "validation":
+            continue
         count = 20
         frames = count if group == "expert" else count + 1
         path = root / f"episode-{index}.npz"
@@ -320,11 +322,28 @@ def prepared_fixture(root):
                             "first_observation_index": j, "current_observation_index": j + 1,
                             "action_start_index": j, "action_stop_index": j + 16})
     path = root / "dataset.json"
-    path.write_text(json.dumps({"episodes": episodes, "windows": windows}), encoding="utf-8")
+    path.write_text(json.dumps({"episodes": episodes, "windows": windows, "train_only": train_only}), encoding="utf-8")
     return path
 
 
 class PreparedDataTest(unittest.TestCase):
+    def test_training_only_manifest_updates_and_resumes_without_validation(self):
+        with directory() as name:
+            root = Path(name)
+            dataset = training.PreparedWindows(prepared_fixture(root, train_only=True))
+            self.assertEqual(set(dataset.groups), {("train", "expert"), ("train", "recovery")})
+            settings = {**toy_settings(), "validation_steps": []}
+            first = RandomLossPolicy()
+            second = copy.deepcopy(first)
+            with (patch.object(training, "validate") as validate,
+                  patch.object(torch.cuda, "is_initialized", return_value=False)):
+                result = training.train(first, dataset, root / "trained", settings, dataset.bindings)
+                resumed = training.train(second, dataset, root / "trained", settings, dataset.bindings)
+            validate.assert_not_called()
+            self.assertEqual(result["history"]["validation"], [])
+            self.assertEqual(len(result["history"]["updates"]), 2)
+            self.assertEqual(result["final_head"], resumed["final_head"])
+
     def test_native_windows_and_lru_cache_never_use_dynamic_truth(self):
         with directory() as name:
             root = Path(name)

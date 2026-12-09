@@ -25,11 +25,17 @@ LEGACY_EVALUATOR_HASHES = {
     "cb5a6c91b10f4e105b103f345b944a55a640c0dbe6217f3d95b7b9de1c8e3bfb",
     "05268d950c05e2d31728eabf4115614707c8d2efa30f31708e36d473890d8593",
     "0ebfc5215e9c99e670a658f913163d1fb768697e2a2312d9a04fd918dcd51921",
+    "f96b542c1b97fa50df578e9ae9e0c991cda0e4b250694b64616e989e53efe9cb",
 }
 # Only these two rollout revisions differ in progress text and its label argument.
 LOGGING_ROLLOUT_HASHES = (
     "ae1b49771b5a05c0d155540ffeee114de03f13381a86ced2c203421b12747511",
     "2a9670c3bb828e73486fdc177d1b17374aac33d3ac2eaa1e4044dea80c6d3c6f",
+)
+# These revisions load and apply the same weights during evaluation.
+WEIGHT_LOADER_HASHES = (
+    "92bac517ca8e000ebb05e6922087ff8e2eac9326af86296b249936c1998413c3",
+    "ce2ee30e68d386ec64bf2a78a6e0dd407a6f1e7a2480877fa3dbedd5c4b982db",
 )
 
 
@@ -117,14 +123,13 @@ def summarize(records):
 
 
 def same_rollout_sources(saved, current):
-    if saved == current:
-        return True
-    return (
-        isinstance(saved, dict)
-        and saved.get("rollout.py") in LOGGING_ROLLOUT_HASHES
-        and current.get("rollout.py") in LOGGING_ROLLOUT_HASHES
-        and {**saved, "rollout.py": current["rollout.py"]} == current
-    )
+    if not isinstance(saved, dict):
+        return False
+    comparable = saved.copy()
+    for name, revisions in (("rollout.py", LOGGING_ROLLOUT_HASHES), ("training.py", WEIGHT_LOADER_HASHES)):
+        if saved.get(name) in revisions and current.get(name) in revisions:
+            comparable[name] = current[name]
+    return comparable == current
 
 
 def reusable_attempts(source, protocol):

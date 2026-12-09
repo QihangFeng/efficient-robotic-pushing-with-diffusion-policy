@@ -72,19 +72,23 @@ def evaluate(args):
 def recover(args):
     from . import recovery
 
-    if not 1 <= args.branch_step <= 284:
+    if args.branch_step is not None and not 1 <= args.branch_step <= 284:
         raise ValueError("--branch-step must leave at least 16 of the 300 movements available.")
     if args.first_seed + args.retries > 2**32:
         raise ValueError("Retry seeds exceed the unsigned 32-bit integer range.")
+    if args.checkpoint and args.policy != "fine-tuned":
+        raise ValueError("--checkpoint requires --policy fine-tuned.")
     return recovery.run(args.from_run, args.output_dir, args.model_dir,
-                        args.branch_step, args.retries, args.first_seed)
+                        args.branch_step, args.retries, args.first_seed, policy=args.policy,
+                        checkpoint=args.checkpoint or PUBLISHED_TAIL, branch_plan=args.branch_plan)
 
 
 def prepare_data(args):
     from . import dataset
 
     return dataset.run(args.output_dir, args.recovery_run, args.published,
-                       args.validation_scenes, args.expert_dir)
+                       args.validation_scenes, args.expert_dir, train_only=args.train_only,
+                       holdout_scenes=args.holdout_scenes)
 
 
 def fine_tune(args):
@@ -140,9 +144,16 @@ def make_parser():
     evaluation_options(ablation, list(ABLATION_SCENES), list(ABLATION_DRAWS), "results/cli-ablation-repeat")
     ablation.set_defaults(handler=evaluate)
 
-    recovery = commands.add_parser("recover", help="retry failed original fixed-eight pushes")
-    recovery.add_argument("--from-run", type=Path, required=True, help="completed evaluation output directory")
-    recovery.add_argument("--branch-step", type=positive, required=True, help="movement after which to restart")
+    recovery = commands.add_parser("recover", help="retry failed fixed-eight pushes")
+    recovery.add_argument("--from-run", type=Path, required=True,
+                          help="completed evaluation folder or the published fine-tuned-only results folder")
+    recovery.add_argument("--policy", choices=("original", "fine-tuned"), default="original",
+                          help="weights used for the saved attempts and retries (default: %(default)s)")
+    recovery.add_argument("--checkpoint", type=Path, help="matching fine-tuned final-tail.pt checkpoint")
+    branches = recovery.add_mutually_exclusive_group(required=True)
+    branches.add_argument("--branch-step", type=positive, help="use this movement number for every failed attempt")
+    branches.add_argument("--branch-plan", type=Path, metavar="FILE",
+                          help="JSON list of scene, draw, and branch_step for selected failed attempts")
     recovery.add_argument("--retries", type=positive, default=3, help="retries per failure (default: %(default)s)")
     recovery.add_argument("--first-seed", type=integer, default=3000, help="first retry seed (default: %(default)s)")
     model_options(recovery)
@@ -150,11 +161,14 @@ def make_parser():
     recovery.set_defaults(handler=recover)
 
     prepare = commands.add_parser("prepare-data", help="combine successful retries and expert demonstrations")
-    sources = prepare.add_mutually_exclusive_group(required=True)
-    sources.add_argument("--recovery-run", type=Path, help="output directory from recover")
-    sources.add_argument("--published", action="store_true", help="rebuild the published recovery dataset")
-    prepare.add_argument("--validation-scenes", nargs="+", type=integer, metavar="SEED",
-                         help="hold out these whole scenes from a new recovery dataset")
+    prepare.add_argument("--recovery-run", type=Path, help="output directory from recover")
+    prepare.add_argument("--published", action="store_true", help="include the published recovery dataset")
+    split = prepare.add_mutually_exclusive_group()
+    split.add_argument("--validation-scenes", nargs="+", type=integer, metavar="SEED",
+                       help="hold out these whole scenes from a new recovery dataset")
+    split.add_argument("--train-only", action="store_true", help="prepare training examples and skip validation")
+    prepare.add_argument("--holdout-scenes", nargs="+", type=integer, required=True, metavar="SEED",
+                         help="evaluation scenes excluded from the dataset")
     prepare.add_argument("--expert-dir", type=Path, default=EXPERT_DIR,
                          help="cache for pinned expert files (default: %(default)s)")
     output_option(prepare, TRAINING_DATA_DIR / "cli-dataset")
@@ -187,7 +201,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.replay == (args.command is not None):
         parser.error("choose either --replay or a command")
-    for option in ("scenes", "draw_offsets", "validation_scenes"):
+    for option in ("scenes", "draw_offsets", "validation_scenes", "holdout_scenes"):
         values = getattr(args, option, None)
         if values and len(set(values)) != len(values):
             parser.error(f"--{option.replace('_', '-')} must contain distinct values.")

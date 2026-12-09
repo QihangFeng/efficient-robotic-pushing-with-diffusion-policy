@@ -8,12 +8,14 @@ def run(manifest, output, model_dir, steps):
     from .diffusion import baseline, training
 
     model = model_files(model_dir, download=False)
-    if not read_json(manifest).get("complete"):
+    manifest_info = read_json(manifest)
+    if not manifest_info.get("complete"):
         raise ValueError(f"Prepared dataset is incomplete: {manifest}")
     dataset = training.PreparedWindows(manifest)
-    validation = [0, *range(200, steps, 200), steps]
+    checkpoints = [*range(200, steps, 200), steps]
+    validation = [] if manifest_info.get("train_only") else [0, *checkpoints]
     settings = {**training.SETTINGS, "optimizer_steps": steps, "validation_steps": validation,
-                "checkpoint_steps": validation[1:], "selection": f"final_{steps}_only"}
+                "checkpoint_steps": checkpoints, "selection": f"final_{steps}_only"}
     protocol = {"kind": "diffusion-fine-tuning", "model": model, "settings": settings,
                 "manifest_sha256": sha256(manifest), "trainer_sha256": sha256(training.__file__)}
     with locked_run(output):

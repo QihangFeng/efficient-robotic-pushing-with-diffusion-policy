@@ -89,7 +89,7 @@ def expert_paths(episode):
     return [f"data/chunk-000/{name}.parquet", f"videos/chunk-000/observation.image/{name}.mp4"]
 
 
-def download_expert(raw_dir=RAW):
+def download_expert(raw_dir=RAW, episodes=EXPERT_EPISODES):
     raw_dir = Path(raw_dir)
     tree_url = f"https://huggingface.co/api/datasets/{REPO}/tree/{REVISION}?recursive=true&limit=1000"
     fetch_public(tree_url, raw_dir / "tree.json")
@@ -100,15 +100,15 @@ def download_expert(raw_dir=RAW):
     for relative in ["meta/info.json", "meta/episodes.jsonl", "README.md"]:
         fetch_public(base + relative, raw_dir / relative)
     tasks = []
-    for episode in EXPERT_EPISODES:
+    for episode in episodes:
         for relative in expert_paths(episode):
             entry = entries[relative]
             assert entry["lfs"]["size"] == entry["size"]
             tasks.append((base + relative, raw_dir / relative, entry["lfs"]["oid"], entry["size"]))
     with ThreadPoolExecutor(max_workers=8) as executor:
         sizes = list(executor.map(lambda args: fetch_public(*args), tasks))
-    assert len(sizes) == 160
-    return {"repo_id": REPO, "revision": REVISION, "episodes": EXPERT_EPISODES,
+    assert len(sizes) == 2 * len(episodes)
+    return {"repo_id": REPO, "revision": REVISION, "episodes": list(episodes),
             "data_video_files": len(sizes), "data_video_bytes": sum(v["bytes"] for v in sizes),
             "format": "206 original expert demonstrations converted to pinned LeRobot v2.0; first80 selected by index, not outcome"}
 

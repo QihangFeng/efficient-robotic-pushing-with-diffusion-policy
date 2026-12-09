@@ -97,6 +97,7 @@ class PreparedWindows:
     def __init__(self, manifest_path, cache_size=8):
         self.path = Path(manifest_path)
         self.manifest = feasibility.read(self.path)
+        splits = ("train",) if self.manifest.get("train_only") else ("train", "validation")
         self.episodes = {row["episode_id"]: row for row in self.manifest["episodes"]}
         assert len(self.episodes) == len(self.manifest["episodes"])
         self.windows = self.manifest["windows"]
@@ -105,7 +106,7 @@ class PreparedWindows:
         for index, window in enumerate(self.windows):
             episode = self.episodes[window["episode_id"]]
             assert window["group"] == episode["group"] and window["split"] == episode["split"]
-            assert window["group"] in GROUPS and window["split"] in ("train", "validation")
+            assert window["group"] in GROUPS and window["split"] in splits
             j = window["first_observation_index"]
             assert isinstance(j, int) and j >= 0
             assert window["current_observation_index"] == j + 1 < episode["n_frames"]
@@ -113,8 +114,8 @@ class PreparedWindows:
             key = window["split"], window["group"]
             self.groups.setdefault(key, {}).setdefault(episode["scene"], {}).setdefault(episode["episode_id"], []).append(index)
         for group in GROUPS:
-            assert self.groups.get(("train", group)) and self.groups.get(("validation", group))
-            assert not set(self.groups["train", group]) & set(self.groups["validation", group])
+            assert all(self.groups.get((split, group)) for split in splits)
+            assert not set(self.groups["train", group]) & set(self.groups.get(("validation", group), {}))
         for episode in self.episodes.values():
             assert feasibility.sha(episode["file"]) == episode["sha256"]
         self.bindings = {self.path.as_posix(): feasibility.sha(self.path),
@@ -152,6 +153,8 @@ class PreparedWindows:
 
 
 def validation_plan(dataset, settings):
+    if not settings["validation_steps"]:
+        return []
     rng = np.random.default_rng(settings["validation_seed"])
     return [{"group": group, "window": dataset.choose("validation", group, rng),
              "noise_seed": settings["validation_seed"] + 1000 + index + group_index * 1000}
@@ -260,7 +263,9 @@ def train(policy, dataset, artifacts_dir, settings, bindings):
     settings = dict(settings)
     assert settings["accumulation"] == 4 and settings["optimizer_steps"] > 0
     assert settings["weight_decay"] == 0 and settings["lr"] > 0
-    assert settings["validation_steps"][0] == 0 and settings["validation_steps"][-1] == settings["optimizer_steps"]
+    validation_steps = settings["validation_steps"]
+    assert not validation_steps or (validation_steps[0] == 0 and validation_steps[-1] == settings["optimizer_steps"])
+    assert settings["checkpoint_steps"][-1] == settings["optimizer_steps"]
     artifacts_dir = Path(artifacts_dir)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     selected = feasibility.configure_tail_only(policy)
@@ -281,7 +286,8 @@ def train(policy, dataset, artifacts_dir, settings, bindings):
         start, history = load_resume(resume, policy, optimizer, rng, settings, bindings, plan)
     else:
         assert not any(artifacts_dir.iterdir()), "Unbound training artifacts require inspection."
-        history["validation"].append({"step": 0, **validate(policy, dataset, plan)})
+        if 0 in validation_steps:
+            history["validation"].append({"step": 0, **validate(policy, dataset, plan)})
         save_resume(resume, policy, optimizer, rng, 0, settings, bindings, plan, history)
     for step in range(start + 1, settings["optimizer_steps"] + 1):
         groups = ["expert", "recovery", "expert", "recovery"]
@@ -289,9 +295,10 @@ def train(policy, dataset, artifacts_dir, settings, bindings):
         batches = [dataset.batch(index, device) for index in indices]
         update = training_update(policy, optimizer, batches)
         history["updates"].append({"step": step, "groups": groups, "windows": indices, **update})
-        if step in settings["validation_steps"]:
+        if step in settings["checkpoint_steps"] or step in validation_steps:
             assert backbone_digest(policy) == original_backbone, "Frozen backbone/normalization changed."
-            history["validation"].append({"step": step, **validate(policy, dataset, plan)})
+            if step in validation_steps:
+                history["validation"].append({"step": step, **validate(policy, dataset, plan)})
             verify_bindings(bindings)
             save_resume(resume, policy, optimizer, rng, step, settings, bindings, plan, history)
         if step % 20 == 0:
