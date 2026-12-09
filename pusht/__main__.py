@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 from .artifacts import CHECKPOINTS_DIR, EXPERT_DIR, MODEL_DIR, PUBLISHED_TAIL, TRAINING_DATA_DIR
@@ -101,9 +103,29 @@ def evaluate_sac(args):
     return sac.evaluate(args.output_dir, args.checkpoint_record, args.scenes)
 
 
+def open_replay():
+    frontend = Path(__file__).resolve().parents[1] / "frontend"
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("Install Node.js 22.12 or later to run the replay viewer.")
+    vite = frontend / "node_modules" / "vite" / "bin" / "vite.js"
+    if not vite.is_file():
+        raise RuntimeError("Install the replay viewer dependencies with npm --prefix frontend ci.")
+    return subprocess.run(
+        [node, str(vite), "--host", "127.0.0.1", "--open", "/replay.html"],
+        cwd=frontend,
+        check=False,
+    ).returncode
+
+
 def make_parser():
-    parser = argparse.ArgumentParser(prog="python -m pusht", description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    parser = argparse.ArgumentParser(
+        prog="python -m pusht",
+        usage="%(prog)s --replay | %(prog)s COMMAND [OPTIONS]",
+        description=__doc__,
+    )
+    parser.add_argument("--replay", action="store_true", help="open the local replay viewer")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
     single = commands.add_parser("evaluate", help="run one Diffusion Policy configuration")
     single.add_argument("--policy", choices=("original", "fine-tuned"), default="original",
                         help="original or fine-tuned weights (default: %(default)s)")
@@ -161,16 +183,25 @@ def make_parser():
 def main(argv=None):
     parser = make_parser()
     args = parser.parse_args(argv)
+    if args.replay == (args.command is not None):
+        parser.error("choose either --replay or a command")
     for option in ("scenes", "draw_offsets", "validation_scenes"):
         values = getattr(args, option, None)
         if values and len(set(values)) != len(values):
             parser.error(f"--{option.replace('_', '-')} must contain distinct values.")
 
     try:
+        if args.replay:
+            code = open_replay()
+            if code:
+                parser.exit(code)
+            return
         result = args.handler(args)
     except (AssertionError, ImportError, OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f"{parser.prog}: {str(error) or type(error).__name__}\n")
     except KeyboardInterrupt:
+        if args.replay:
+            parser.exit(130)
         parser.exit(130, "Interrupted. Completed records have been preserved.\n")
     print(json.dumps(result, indent=2, allow_nan=False))
 

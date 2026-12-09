@@ -57,6 +57,7 @@ function App() {
         <header className="page-header">
           <h1>PushT experiment replay</h1>
           <p>Compare the original baseline and the fine-tuned adaptive method across 80 matched attempts.</p>
+          <a className="replay-link" href="./replay.html">Local replay</a>
         </header>
 
         <AttemptPicker selected={selected} onSelect={selectAttempt} />
@@ -68,7 +69,10 @@ function App() {
             <Replay
               key={displayedKey}
               arena={replayIndex.arena}
-              replay={replay}
+              runs={[
+                { color: 'baseline', label: 'Original fixed-eight', shortLabel: 'Original', attempt: replay.baseline },
+                { color: 'adaptive', label: 'Fine-tuned adaptive', shortLabel: 'Adaptive', attempt: replay.adaptive },
+              ]}
               settings={settings}
               onSettingsChange={setSettings}
               suspended={pending}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 
-import type { Arena, Attempt, Decision, Frame, ReplayCase } from './replay-data'
+import type { Arena, Decision, Frame, ReplaySeries } from './replay-data'
 import { CoverageTimeline } from './CoverageTimeline'
 
 const MOVEMENTS_PER_SECOND = 30
@@ -41,12 +41,11 @@ function Board({ arena, frame }: { arena: Arena; frame: Frame }) {
 
 type RunPanelProps = {
   arena: Arena
-  attempt: Attempt
   movement: number
-  method: 'baseline' | 'adaptive'
+  series: ReplaySeries
 }
 
-function RunPanel({ arena, attempt, movement, method }: RunPanelProps) {
+function RunPanel({ arena, movement, series: { attempt, color, label } }: RunPanelProps) {
   const lastMovement = attempt.frames.length - 1
   const shownMovement = Math.min(movement, lastMovement)
   const frame = attempt.frames[shownMovement]
@@ -60,9 +59,9 @@ function RunPanel({ arena, attempt, movement, method }: RunPanelProps) {
     attempt.predictionSteps.includes(movement) ? 'Fresh prediction' : null
 
   return (
-    <section className={`run-panel ${method}`}>
+    <section className={`run-panel ${color}`}>
       <header className="run-header">
-        <h2><span className="series-dot" />{method === 'baseline' ? 'Original fixed-eight' : 'Fine-tuned adaptive'}</h2>
+        <h2><span className="series-dot" />{label}</h2>
         {status && <span className={`result ${attempt.success ? 'success' : ''}`}>{status}</span>}
       </header>
       <Board arena={arena} frame={frame} />
@@ -76,19 +75,19 @@ function RunPanel({ arena, attempt, movement, method }: RunPanelProps) {
   )
 }
 
-export function Replay({ arena, replay, settings, onSettingsChange, suspended }: {
+export function Replay({ arena, runs, settings, onSettingsChange, suspended = false }: {
   arena: Arena
-  replay: ReplayCase
+  runs: ReplaySeries[]
   settings: PlaybackSettings
   onSettingsChange: (settings: PlaybackSettings) => void
-  suspended: boolean
+  suspended?: boolean
 }) {
   const [{ movement, targetMovement }, setPlayback] = useState<{
     movement: number
     targetMovement: number | null
   }>({ movement: 0, targetMovement: null })
   const { speed, stepSize } = settings
-  const lastMovement = Math.max(replay.baseline.frames.length, replay.adaptive.frames.length) - 1
+  const lastMovement = Math.max(...runs.map(({ attempt }) => attempt.frames.length)) - 1
   const finished = movement === lastMovement
   const running = targetMovement !== null && !suspended
 
@@ -129,7 +128,7 @@ export function Replay({ arena, replay, settings, onSettingsChange, suspended }:
     <>
       <div className="transport">
         <div className="transport-main">
-          <button type="button" className="play-button" onClick={togglePlayback}>
+          <button type="button" className="play-button" disabled={lastMovement === 0} onClick={togglePlayback}>
             <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               {running ? <path d="M5.5 4h3v12h-3zm6 0h3v12h-3z" /> : <path d="M6 3.5 16 10 6 16.5z" />}
             </svg>
@@ -168,9 +167,8 @@ export function Replay({ arena, replay, settings, onSettingsChange, suspended }:
         </div>
       </div>
 
-      <div className="runs">
-        <RunPanel arena={arena} attempt={replay.baseline} movement={movement} method="baseline" />
-        <RunPanel arena={arena} attempt={replay.adaptive} movement={movement} method="adaptive" />
+      <div className={runs.length === 1 ? 'runs runs-single' : 'runs'}>
+        {runs.map((series) => <RunPanel key={series.color} arena={arena} movement={movement} series={series} />)}
       </div>
       <ul className="legend board-legend" aria-label="Workspace legend">
         <li><span className="swatch target-swatch" />Target</li>
@@ -178,7 +176,7 @@ export function Replay({ arena, replay, settings, onSettingsChange, suspended }:
         <li><span className="swatch pusher-swatch" />Pusher</li>
       </ul>
 
-      <CoverageTimeline replay={replay} movement={movement} lastMovement={lastMovement} />
+      <CoverageTimeline runs={runs} movement={movement} lastMovement={lastMovement} />
     </>
   )
 }

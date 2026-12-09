@@ -48,6 +48,21 @@ With the defaults, `ablation` runs scenes 170–209 with prediction offsets 6000
 
 Each attempt has a JSON record and compressed trajectory. Run the same command again with the same output directory to verify and reuse completed attempts. Choose a new output directory when changing settings. The [frozen checkout](https://github.com/QihangFeng/efficient-robotic-pushing-with-diffusion-policy/tree/fc2b5c75a84c84ceba29060da69e60a7f2bb35e5) preserves the exact publication records and original verification commands.
 
+## Replay saved attempts
+
+Install the viewer dependencies once with Node.js 22.12 or later, then start the viewer from the repository root.
+
+```powershell
+npm --prefix frontend ci
+.\.venv\Scripts\python.exe -m pusht --replay
+```
+
+- **Import from local** opens an output folder from `evaluate` or `ablation`. Pick an attempt by scene, draw offset, and configuration.
+- **Open files** opens a matching attempt `.json` and `.trace.json.gz` pair or a saved `.replay.json` file.
+- **Export replay** downloads the selected attempt as a `.replay.json` file. Open it later with **Open files**.
+
+The browser reads the selected files locally. Press Ctrl+C in the terminal to stop the viewer.
+
 ## Recover failed pushes and prepare training data
 
 Collect original fixed-eight attempts on development scenes, replay the prefix of each failed attempt to a saved movement, and sample new continuations from that state.

@@ -23,6 +23,8 @@ Use **Speed** to play at 0.25×, 0.5×, 1×, or 2×, where 1× advances 30 recor
 
 Run `npm run build` to type-check and produce a static build under `dist/`. Run `npm run preview` to serve that build locally.
 
+Use **Local replay** to open the same player for your own evaluation results. You can also launch it with `python -m pusht --replay` from the repository root. See the [CLI guide](../reports/cli.md#replay-saved-attempts) for import and export instructions.
+
 ## Replay data
 
 The dev and build commands validate the saved traces and generate replay data. The page bundles a small index and fetches only the selected pair. Draws 1 and 2 correspond to offsets 60000 and 70000.

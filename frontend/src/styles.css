@@ -115,6 +115,11 @@ h1 {
 
 .attempt-browser[hidden] { display: none; }
 
+.local-attempt-browser { grid-template-columns: minmax(0, 1fr) auto; }
+.replay-link { display: inline-block; margin-top: .65rem; color: var(--accent-hover); }
+.replay-import-error { margin: 0; }
+.replay-export { justify-content: flex-end; margin-bottom: .75rem; }
+
 .attempt-select {
   position: relative;
   display: grid;
@@ -289,6 +294,8 @@ h1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .8rem;
 }
+
+.runs-single { grid-template-columns: minmax(0, 36rem); justify-content: center; }
 
 .baseline { --series: var(--original); }
 .adaptive { --series: var(--adaptive); }

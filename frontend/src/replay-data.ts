@@ -28,6 +28,13 @@ export type Attempt = {
   decisions: Decision[]
 }
 
+export type ReplaySeries = {
+  color: 'baseline' | 'adaptive'
+  label: string
+  shortLabel: string
+  attempt: Attempt
+}
+
 export type ReplayCase = {
   scene: number
   draw: number

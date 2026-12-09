@@ -21,7 +21,17 @@ py -3.11 -m venv .venv
 
 If the Windows launcher cannot find Python 3.11, run `-m venv .venv` with the full path to your Python 3.11 executable.
 
-### 2. Download the dataset and checkpoints
+### 2. Install the replay viewer dependencies
+
+Install Node.js 22.12 or later, then run this from the repository root.
+
+```powershell
+npm --prefix frontend ci
+```
+
+`--prefix frontend` runs the install in the `frontend/` folder. `npm ci` installs React, Vite, and the other JavaScript packages at the versions listed in `frontend/package-lock.json`.
+
+### 3. Download the dataset and checkpoints
 
 Run both commands from the repository root. `--local-dir` creates the destination folders as needed.
 
@@ -42,7 +52,7 @@ data/
 └── checkpoints/
 ```
 
-### 3. Run and inspect one attempt
+### 4. Run and inspect one attempt
 
 Choose the model weights with `--policy` and the execution rule with `--controller`.
 
@@ -76,6 +86,12 @@ Read the first attempt’s outcome and metrics from the summary.
 (Get-Content .\results\example\summary.json -Raw |
     ConvertFrom-Json).records[0].trial |
     Select-Object success, final_coverage, steps, model_queries, wall_seconds
+```
+
+To replay the attempt, open the viewer and choose **Import from local**. Select `results/example/`.
+
+```powershell
+.\.venv\Scripts\python.exe -m pusht --replay
 ```
 
 See the [CLI guide](reports/cli.md) for more options.

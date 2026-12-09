@@ -27,9 +27,9 @@ COVERAGE_TOLERANCE = 1e-12
 
 # PushT uses a square workspace and a fixed T-shaped goal at 45 degrees.
 # These are world coordinates from gym-pusht 0.1.5, before image resizing.
-TEE = ((-60, 0), (60, 0), (60, 30), (15, 30), (15, 120), (-15, 120), (-15, 30), (-60, 30))
+ARENA = json.loads((FRONTEND / "src" / "arena.json").read_bytes())
+TEE = ARENA["blockOutline"]
 TRACE_VERTEX_ORDER = (0, 1, 2, 7, 6, 3, 4, 5)
-ARENA = {"size": 512, "pusherRadius": 15, "blockOutline": TEE, "target": (256, 256, 45)}
 DECISION_KINDS = {"extend", "trim", "interrupt"}
 
 
