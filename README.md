@@ -95,7 +95,7 @@ Use the checkpoints from step 3 to run all four configurations on the same 40 sc
 
 Compare `results/ablation-reproduction-repeat/summary.json` with the [saved ablation summary](results/ablation-summary.json). To replay the attempts, import `results/ablation-reproduction-repeat/` in the viewer from step 4.
 
-If the fine-tuned checkpoint fails to load, check that step 3 saved final-tail.pt to the default location, or use --checkpoint <path-to-final-tail.pt> if you saved it elsewhere.
+If the fine-tuned checkpoint fails to load, check that step 3 saved `final-tail.pt` to the default location, or use `--checkpoint <path-to-final-tail.pt>` if you saved it elsewhere.
 
 ## Results
 
