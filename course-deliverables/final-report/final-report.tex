@@ -253,7 +253,7 @@ event-triggered control uses minimum intervals to space feedback-driven updates~
 \paragraph{Threshold selection.}
 We selected the controller thresholds by hand and checked their behavior on saved PushT
 trajectories during development.
-We kept the thresholds fixed throughout the held-out ablation study.
+We kept the thresholds fixed throughout the ablation experiment.
 
 \section{Recovery fine-tuning}
 Figure~\ref{fig:recovery} shows how we fine-tune the pretrained model using expert demonstrations
@@ -325,7 +325,7 @@ statistics stay fixed. We use the resulting checkpoint for evaluation.
 \section{Experimental design}
 The ablation evaluates recovery fine-tuning and adaptive execution in four configurations.
 Each model, original or fine-tuned, runs with both execution rules, fixed eight and adaptive 8/12.
-All four configurations use the same 40 held-out starting scenes (seeds 170--209), with two
+All four configurations use the same 40 starting scenes (seeds 170--209), with two
 prediction seeds per scene. This gives 80 runs per configuration and 320 in total.
 The evaluation scenes are separate from the training and validation scenes used for fine-tuning.
 
@@ -460,16 +460,17 @@ block shape, and a calibrated workspace. Physical pushing tests could measure ho
 occlusion, and calibration errors affect the coverage estimate. They could also test whether the
 same thresholds remain effective and whether replanning meets the robot's timing requirements.
 
-The evaluation used 40 held-out starting scenes and one fine-tuning seed. Repeating it with new
-scenes and additional seeds would test how consistently the gains hold. To understand what
-contributes to those gains, future experiments could compare the mixed fine-tuning recipe with
-expert-only and recovery-only variants. For the controller, testing plan extension with and
+We evaluated a single fine-tuned checkpoint on 40 starting scenes with two prediction draws per scene.
+Repeating it with new scenes and additional prediction seeds would test how consistently the gains hold.
+Additionally, future experiments could compare the mixed fine-tuning recipe with expert-only and recovery-only
+variants to understand which data sources contribute to the gains.
+For the controller, testing plan extension with and
 without early interruption would isolate the effect of the interruption rule. Across these
 comparisons, tracking retained baseline successes alongside net gains would show whether a variant
 reduces negative flips.
 
 \section{Conclusion}
-On the held-out PushT scenes, combining adaptive execution with recovery fine-tuning raised
+Under our experimental conditions, combining adaptive execution with recovery fine-tuning raised
 the observed success rate from 57.5\% to 75.0\% and reduced model calls by 22.4\% relative to
 the original fixed-eight baseline. With the fine-tuned model held fixed, adaptive execution
 used 18.6\% fewer model calls than fixed-eight execution. The combined method also lost

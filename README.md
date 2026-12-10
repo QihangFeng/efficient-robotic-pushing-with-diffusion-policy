@@ -97,6 +97,8 @@ Compare `results/ablation-reproduction-repeat/summary.json` with the [saved abla
 
 If the fine-tuned checkpoint fails to load, check that step 3 saved `final-tail.pt` to the default location, or use `--checkpoint <path-to-final-tail.pt>` if you saved it elsewhere.
 
+To collect recovery trajectories and fine-tune your own checkpoint, see [Recover failed pushes and prepare training data](reports/cli.md#recover-failed-pushes-and-prepare-training-data) and [Fine-tune and evaluate](reports/cli.md#fine-tune-and-evaluate) in the CLI guide.
+
 ## Results
 
 We fine-tuned the policy on expert demonstrations and successful recoveries. We compared all four configurations on 40 scenes held out from fine-tuning, using two matched prediction draws per scene for 80 runs per configuration. A run counted as successful if the block covered more than 95% of the goal within 300 movements. Averages include failed runs, and runtime was measured across multiple sessions. 

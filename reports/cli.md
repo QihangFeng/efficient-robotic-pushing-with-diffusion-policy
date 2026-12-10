@@ -110,39 +110,6 @@ Use `--published` by itself to rebuild the original recovery dataset from Git hi
     --holdout-scenes (170..209)
 ```
 
-### Collect from the earlier ablation and train without validation
-
-Save a branch plan as `recovery-branches.json`. Each branch step is the last recorded movement before the retry.
-
-```json
-[
-  { "scene": 172, "draw": 60000, "branch_step": 160 },
-  { "scene": 174, "draw": 70000, "branch_step": 200 }
-]
-```
-
-```powershell
-python -m pusht recover `
-    --from-run results/fine-tuned-only `
-    --policy fine-tuned `
-    --branch-plan recovery-branches.json `
-    --output-dir results/expanded-recovery-repeat
-
-python -m pusht prepare-data `
-    --published `
-    --recovery-run results/expanded-recovery-repeat `
-    --train-only `
-    --holdout-scenes (600..639) `
-    --output-dir data/expert-and-recovery/expanded-training
-
-python -m pusht fine-tune `
-    --dataset data/expert-and-recovery/expanded-training/dataset.json `
-    --steps 600 `
-    --output-dir data/checkpoints/diffusion-policy/expanded-recovery
-```
-
-This uses the earlier ablation as recovery development data and keeps scenes 600–639 for evaluation. Dataset preparation keeps the original training split and adds the successful retries. Fine-tuning starts from the original model and saves the final layer after 600 updates.
-
 ## Fine-tune and evaluate
 
 ```powershell
