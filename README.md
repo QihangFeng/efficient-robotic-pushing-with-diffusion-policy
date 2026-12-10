@@ -52,53 +52,54 @@ data/
 └── checkpoints/
 ```
 
-### 4. Run and inspect one attempt
+### 4. Run and replay one attempt
 
-Choose the model weights with `--policy` and the execution rule with `--controller`.
-
-| Workflow | `--policy` | `--controller` |
-|---|---|---|
-| Original baseline | `original` | `fixed-eight` |
-| Adaptive controller alone | `original` | `adaptive` |
-| Fine-tuned model alone | `fine-tuned` | `fixed-eight` |
-| Combined method | `fine-tuned` | `adaptive` |
-
-This example runs the combined method.
+This example runs the fine-tuned policy with the adaptive controller.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pusht evaluate `
     --policy fine-tuned `
     --controller adaptive `
-    --scenes 5 `
-    --draw-offsets 100 `
+    --scenes 500 `
+    --draw-offsets 10000 `
     --max-steps 300 `
     --output-dir results/example
 ```
 
-- `--scenes 5` selects starting scene 5. In PowerShell, use `--scenes (m..n)` for a range. For example, `--scenes (5..10)` runs scenes 5 through 10 inclusive.
-- `--draw-offsets 100` adds 100 to the scene seed, giving prediction seed 105. Change the offset for another draw on the same scene.
-- `--max-steps 300` allows up to 300 movements.
-- `--output-dir` sets where the summary and trace are saved. Use a new or empty folder if you change settings.
+- `--scenes 500` selects the starting scene. Use `--scenes (500..505)` in PowerShell to run scenes 500 through 505 inclusive.
+- `--draw-offsets 10000` adds 10000 to the scene seed, giving prediction seed 10500.
+- `--max-steps 300` limits each attempt to 300 movements.
+- `--output-dir` chooses where the traces and `summary.json` are saved.
 
-Read the first attempt’s outcome and metrics from the summary.
-
-```powershell
-(Get-Content .\results\example\summary.json -Raw |
-    ConvertFrom-Json).records[0].trial |
-    Select-Object success, final_coverage, steps, model_queries, wall_seconds
-```
-
-To replay the attempt, open the viewer and choose **Import from local**. Select `results/example/`.
+When the run finishes, open the replay viewer.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pusht --replay
 ```
 
+Click **Import from local** and select the entire `results/example/` folder. Press **Play** or drag the movement slider to inspect the attempt.
+
 See the [CLI guide](reports/cli.md) for more options.
+
+### 5. Reproduce the ablation results
+
+Use the checkpoints from step 3 to run all four configurations on the same 40 scenes and two prediction draws per scene as the Results table. This gives 80 attempts per configuration.
+
+```powershell
+.\.venv\Scripts\python.exe -m pusht ablation `
+    --scenes (170..209) `
+    --draw-offsets 60000 70000 `
+    --max-steps 300 `
+    --output-dir results/ablation-reproduction-repeat
+```
+
+Compare `results/ablation-reproduction-repeat/summary.json` with the [saved ablation summary](results/ablation-summary.json). To replay the attempts, import `results/ablation-reproduction-repeat/` in the viewer from step 4.
+
+If the fine-tuned checkpoint fails to load, check that step 3 saved final-tail.pt to the default location, or use --checkpoint <path-to-final-tail.pt> if you saved it elsewhere.
 
 ## Results
 
-We fine-tuned on LeRobot expert episodes 0–63 and 20 recovery trajectories from scenes 2, 3, 4, 6, and 7, validated on expert episodes 64–79 and 11 recovery trajectories from scenes 15, 16, and 18, and tested all four configurations on **40 held-out scenes** (170–209) with two prediction draws per scene, for **80 runs per configuration**. A push succeeds if the block covers more than 95% of the goal within 300 movements. The averages include failed runs, and runtime was measured across multiple sessions.
+We fine-tuned the policy on expert demonstrations and successful recoveries. We compared all four configurations on 40 scenes held out from fine-tuning, using two matched prediction draws per scene for 80 runs per configuration. A run counted as successful if the block covered more than 95% of the goal within 300 movements. Averages include failed runs, and runtime was measured across multiple sessions. 
 
 | Setup | Successful pushes | Average final coverage | Average model calls | Average runtime |
 |---|---:|---:|---:|---:|
@@ -109,7 +110,7 @@ We fine-tuned on LeRobot expert episodes 0–63 and 20 recovery trajectories fro
 
 The combined method raised success from **57.5% to 75.0%** and used **22.4% fewer model calls** than the original fixed-eight baseline. It gained 23 successes and lost 9 on matched runs. Adding adaptive execution to the fine-tuned model cut calls by 18.6%.
 
-[Browse the saved attempts and ablation summary](results/README.md).
+In future work, I would run more experiments with new starting layouts and different prediction seeds to see how consistently the gains hold.
 
 ## How it works
 
