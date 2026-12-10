@@ -24,6 +24,7 @@ If the Windows launcher cannot find Python 3.11, run `-m venv .venv` with the fu
 ### 2. Install the replay viewer dependencies
 
 Install Node.js 22.12 or later, then run this from the repository root.
+You can skip this step if you don't plan to use the replay viewer.
 
 ```powershell
 npm --prefix frontend ci
@@ -44,6 +45,8 @@ Run both commands from the repository root. `--local-dir` creates the destinatio
     --repo-type model `
     --local-dir .\data\checkpoints
 ```
+
+After downloading, your `data/` folder should look like this.
 
 ```text
 data/
