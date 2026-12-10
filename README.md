@@ -8,7 +8,7 @@ In **PushT**, a simulated pusher moves a T-shaped block into a goal outline. We 
 
 ## Getting started
 
-To run PushT locally, you’ll need Git, Python 3.11, and an NVIDIA GPU with CUDA support. The setup was tested on a GTX 1650 with 4 GB of VRAM and 16 GB of system RAM.
+To run PushT locally, you’ll need Git, [Python 3.11](https://www.python.org/downloads/release/python-3119/), and an NVIDIA GPU with CUDA support. The setup was tested on a GTX 1650 with 4 GB of VRAM and 16 GB of system RAM.
 
 ### 1. Create the virtual environment and install dependencies
 
