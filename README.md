@@ -4,7 +4,7 @@ In **PushT**, a simulated pusher moves a T-shaped block into a goal outline. We 
 
 [Live demo](https://qihangfeng.github.io/efficient-robotic-pushing-with-diffusion-policy/) **|** [Final report](course-deliverables/final-report/final-report.pdf) **|** [Dataset](https://huggingface.co/datasets/QihangFeng/pusht-expert-and-recovery) **|** [Checkpoints](https://huggingface.co/QihangFeng/pusht-checkpoints)
 
-[Getting started](#getting-started) **|** [Results](#results) **|** [How it works](#how-it-works) **|** [Credits](#credits)
+[Getting started](#getting-started) **|** [Results](#results) **|** [How it works](#how-it-works) **|** [Credits](#credits) **|** [License](#license)
 
 ## Getting started
 
@@ -135,7 +135,15 @@ We restart from saved states in failed pushes and keep retries that reach the go
 
 ## Credits
 
+This project contributes the adaptive execution controller, the recovery fine-tuning workflow, and the ablation evaluation.
+
 - [Diffusion Policy](https://arxiv.org/abs/2303.04137), the original method by Chi et al.
-- [Gym-PushT](https://github.com/huggingface/gym-pusht), the simulator.
-- [LeRobot](https://github.com/huggingface/lerobot/tree/v0.3.3), which provides the [pretrained model](https://huggingface.co/lerobot/diffusion_pusht) and [expert demonstrations](https://huggingface.co/datasets/lerobot/pusht).
+- [LeRobot](https://github.com/huggingface/lerobot/tree/v0.3.3) provides the Diffusion Policy implementation, [pretrained model](https://huggingface.co/lerobot/diffusion_pusht), and [expert demonstrations](https://huggingface.co/datasets/lerobot/pusht).
+- [Gym-PushT](https://github.com/huggingface/gym-pusht) provides the simulator and position controller. The camera monitor reuses its T-block geometry and goal pose. Copyright 2024 The Hugging Face team. All rights reserved. [Upstream license](https://github.com/huggingface/gym-pusht/blob/main/LICENSE)
+- [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3) provides the SAC implementation for the exploratory comparison.
 - [SIME](https://arxiv.org/abs/2505.01396), related work on learning from a policy’s own experience.
+- The [NeurIPS LaTeX style file](course-deliverables/final-report/neurips_2026.sty) provides the final report template.
+
+## License
+
+The original project code is licensed under [Apache-2.0](LICENSE). The Hugging Face [dataset](https://huggingface.co/datasets/QihangFeng/pusht-expert-and-recovery) and [checkpoint](https://huggingface.co/QihangFeng/pusht-checkpoints) repositories document their respective license terms.
